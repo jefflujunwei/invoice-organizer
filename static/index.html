@@ -1,0 +1,1443 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>差旅报销票据整理助手</title>
+<style>
+  :root {
+    --bg: #f4f6fb;
+    --surface: #ffffff;
+    --surface-2: #f8fafc;
+    --border: #e2e8f0;
+    --border-strong: #cbd5e1;
+    --text: #0f172a;
+    --text-muted: #64748b;
+    --primary: #2563eb;
+    --primary-hover: #1d4ed8;
+    --primary-soft: #eff6ff;
+    --emerald: #059669;
+    --emerald-soft: #ecfdf5;
+    --amber: #d97706;
+    --amber-soft: #fffbeb;
+    --rose: #dc2626;
+    --rose-soft: #fef2f2;
+    --purple: #7c3aed;
+    --purple-soft: #f5f3ff;
+    --radius: 12px;
+    --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+    --shadow: 0 4px 14px rgba(15, 23, 42, 0.06);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Microsoft YaHei UI", "PingFang SC", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    font-size: 13.5px;
+    line-height: 1.5;
+    padding-bottom: 84px;
+  }
+
+  /* Header */
+  .topbar {
+    position: sticky; top: 0; z-index: 40;
+    background: rgba(255, 255, 255, 0.92);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--border);
+    padding: 12px 24px;
+    display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .brand-icon {
+    width: 36px; height: 36px; border-radius: 10px;
+    background: linear-gradient(135deg, #2563eb, #4f46e5);
+    color: #fff; display: grid; place-items: center; font-weight: 700; font-size: 16px;
+    box-shadow: 0 3px 10px rgba(37, 99, 235, 0.25);
+  }
+  .brand h1 { margin: 0; font-size: 16.5px; font-weight: 700; letter-spacing: 0.2px; }
+  .brand p { margin: 0; font-size: 12px; color: var(--text-muted); }
+  .safety-pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: var(--emerald-soft); color: var(--emerald);
+    border: 1px solid #a7f3d0; padding: 5px 12px; border-radius: 999px;
+    font-size: 12px; font-weight: 600;
+  }
+
+  .container { max-width: 1480px; margin: 18px auto; padding: 0 22px; }
+
+  /* Card */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-sm);
+    padding: 18px 20px;
+    margin-bottom: 16px;
+  }
+  .card-title {
+    font-size: 14.5px; font-weight: 700; margin: 0 0 12px 0;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  }
+
+  /* Controls */
+  .folder-bar {
+    display: grid;
+    grid-template-columns: 1fr 220px auto;
+    gap: 12px; align-items: end;
+  }
+  @media (max-width: 960px) { .folder-bar { grid-template-columns: 1fr; } }
+  .field label {
+    display: block; font-size: 12px; font-weight: 600; color: var(--text-muted); margin-bottom: 5px;
+  }
+  .input-group { display: flex; gap: 8px; }
+  input[type="text"], input[type="number"], select {
+    width: 100%; padding: 8px 11px;
+    border: 1px solid var(--border-strong); border-radius: 8px;
+    font-size: 13px; color: var(--text); background: #fff; outline: none;
+    transition: border-color 0.15s, box-shadow 0.15s;
+  }
+  input[type="text"]:focus, input[type="number"]:focus, select:focus {
+    border-color: var(--primary); box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+  }
+
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    padding: 8px 15px; border-radius: 8px; font-size: 13px; font-weight: 600;
+    border: 1px solid var(--border-strong); background: #fff; color: var(--text);
+    cursor: pointer; white-space: nowrap; transition: all 0.15s;
+  }
+  .btn:hover:not(:disabled) { background: var(--surface-2); border-color: #94a3b8; }
+  .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+  .btn-primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+  .btn-primary:hover:not(:disabled) { background: var(--primary-hover); border-color: var(--primary-hover); }
+  .btn-success { background: var(--emerald); color: #fff; border-color: var(--emerald); }
+  .btn-success:hover:not(:disabled) { background: #047857; }
+  .btn-sm { padding: 4px 10px; font-size: 12px; border-radius: 6px; }
+  .btn-ghost { border-color: transparent; background: transparent; color: var(--primary); }
+  .btn-ghost:hover { background: var(--primary-soft); border-color: transparent; }
+
+  /* Stats Grid */
+  .stats-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 12px; margin-bottom: 16px;
+  }
+  .stat-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 10px; padding: 12px 14px;
+  }
+  .stat-card.highlight {
+    background: linear-gradient(135deg, #eff6ff, #f5f3ff);
+    border-color: #bfdbfe;
+    grid-column: span 2;
+  }
+  .stat-label { font-size: 11.5px; color: var(--text-muted); font-weight: 600; }
+  .stat-val { font-size: 20px; font-weight: 800; margin-top: 2px; color: var(--text); }
+  .stat-sub { font-size: 11.5px; color: var(--text-muted); margin-top: 2px; }
+
+  /* Warnings */
+  .warn-box {
+    background: var(--amber-soft); border: 1px solid #fde68a; border-radius: 10px;
+    padding: 12px 16px; margin-bottom: 16px;
+  }
+  .warn-header {
+    display: flex; align-items: center; justify-content: space-between;
+    font-weight: 700; color: #92400e; cursor: pointer;
+  }
+  .warn-list { margin: 8px 0 0 0; padding-left: 18px; color: #78350f; font-size: 12.5px; }
+  .warn-list li { margin-bottom: 3px; }
+
+  /* Tabs */
+  .tabs {
+    display: flex; gap: 6px; border-bottom: 1px solid var(--border); margin-bottom: 16px;
+  }
+  .tab-btn {
+    padding: 10px 18px; background: transparent; border: none; border-bottom: 2.5px solid transparent;
+    font-size: 13.5px; font-weight: 700; color: var(--text-muted); cursor: pointer;
+    transition: all 0.15s;
+  }
+  .tab-btn:hover { color: var(--text); }
+  .tab-btn.active { color: var(--primary); border-bottom-color: var(--primary); }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  /* Filter Pills */
+  .toolbar-row {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: 10px; margin-bottom: 12px;
+  }
+  .pills { display: flex; flex-wrap: wrap; gap: 6px; }
+  .pill {
+    padding: 4px 11px; border-radius: 999px; font-size: 12px; font-weight: 600;
+    border: 1px solid var(--border-strong); background: #fff; color: var(--text-muted); cursor: pointer;
+  }
+  .pill.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+  /* Tables */
+  .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 10px; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; background: #fff; }
+  th {
+    background: #f8fafc; color: #334155; font-weight: 700; text-align: left;
+    padding: 9px 8px; border-bottom: 1px solid var(--border); white-space: nowrap;
+    position: sticky; top: 0;
+  }
+  td {
+    padding: 6px 7px; border-bottom: 1px solid #f1f5f9; vertical-align: middle;
+  }
+  tr:hover td { background: #f8fafc; }
+  tr.excluded td { opacity: 0.45; }
+  tr.row-warn td { background: #fffbeb; }
+
+  .cell-input {
+    width: 100%; padding: 4px 6px !important; font-size: 12px !important;
+    border: 1px solid transparent !important; border-radius: 5px !important;
+    background: transparent !important;
+  }
+  .cell-input:hover { border-color: var(--border-strong) !important; background: #fff !important; }
+  .cell-input:focus { border-color: var(--primary) !important; background: #fff !important; }
+
+  .badge {
+    display: inline-block; padding: 2px 7px; border-radius: 6px; font-size: 11px; font-weight: 700; white-space: nowrap;
+  }
+  .b-blue { background: #dbeafe; color: #1e40af; }
+  .b-indigo { background: #e0e7ff; color: #3730a3; }
+  .b-green { background: #d1fae5; color: #065f46; }
+  .b-amber { background: #fef3c7; color: #92400e; }
+  .b-rose { background: #fee2e2; color: #991b1b; }
+  .b-purple { background: #ede9fe; color: #5b21b6; }
+  .b-gray { background: #f1f5f9; color: #475569; }
+
+  /* Header form grid in Tab 2 */
+  .meta-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    gap: 10px; margin-bottom: 14px; padding: 12px;
+    background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px;
+  }
+  .excel-total-bar {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: 12px; padding: 12px 16px; margin-top: 12px;
+    background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 10px;
+  }
+
+  /* Tab 3 Print Layout */
+  .print-grid {
+    display: grid; grid-template-columns: 1.05fr 0.95fr; gap: 18px; align-items: start;
+  }
+  @media (max-width: 1000px) { .print-grid { grid-template-columns: 1fr; } }
+  .opt-group {
+    padding: 14px 16px; background: var(--surface-2); border: 1px solid var(--border);
+    border-radius: 10px; margin-bottom: 12px;
+  }
+  .opt-group h4 { margin: 0 0 10px 0; font-size: 13.5px; }
+  .chk-row {
+    display: flex; align-items: center; gap: 8px; margin-bottom: 8px; cursor: pointer;
+    font-size: 13px;
+  }
+  .chk-row input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--primary); }
+  .preview-stage {
+    background: #e2e8f0; border-radius: 12px; padding: 18px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    min-height: 520px;
+  }
+  .preview-stage img {
+    max-width: 100%; max-height: 560px; background: #fff;
+    box-shadow: 0 10px 28px rgba(15, 23, 42, 0.18); border-radius: 4px;
+  }
+
+  /* Bottom Sticky Bar */
+  .bottom-bar {
+    position: fixed; bottom: 0; left: 0; right: 0; z-index: 40;
+    background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(10px);
+    border-top: 1px solid var(--border);
+    padding: 12px 24px;
+    display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    box-shadow: 0 -4px 16px rgba(15, 23, 42, 0.05);
+  }
+  .out-path-hint { font-size: 12.5px; color: var(--text-muted); }
+  .out-path-hint code {
+    background: #f1f5f9; padding: 2px 7px; border-radius: 5px; color: var(--text); font-family: Consolas, monospace;
+  }
+
+  /* Modal */
+  .modal-backdrop {
+    position: fixed; inset: 0; z-index: 100;
+    background: rgba(15, 23, 42, 0.55); display: none;
+    align-items: center; justify-content: center; padding: 20px;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal {
+    background: #fff; border-radius: 14px; max-width: 960px; width: 100%;
+    max-height: 90vh; display: flex; flex-direction: column;
+    box-shadow: 0 20px 50px rgba(0,0,0,0.25); overflow: hidden;
+  }
+  .modal-head {
+    padding: 14px 18px; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between; font-weight: 700;
+  }
+  .modal-body { padding: 18px; overflow-y: auto; flex: 1; }
+  .modal-foot {
+    padding: 12px 18px; border-top: 1px solid var(--border);
+    display: flex; justify-content: flex-end; gap: 10px; background: var(--surface-2);
+  }
+
+  .btn-ai {
+    background: linear-gradient(135deg, #6366f1, #7c3aed);
+    color: #fff; border-color: #6366f1;
+    box-shadow: 0 3px 10px rgba(99, 102, 241, 0.25);
+  }
+  .btn-ai:hover:not(:disabled) {
+    background: linear-gradient(135deg, #4f46e5, #6d28d9);
+    border-color: #4f46e5;
+  }
+  /* AI Audit Modal Styles */
+  .audit-hero {
+    display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    padding: 16px 18px; border-radius: 12px; margin-bottom: 16px;
+    border: 1px solid var(--border);
+  }
+  .audit-hero.pass { background: #ecfdf5; border-color: #a7f3d0; }
+  .audit-hero.warn { background: #fffbeb; border-color: #fde68a; }
+  .audit-hero.error { background: #fef2f2; border-color: #fecaca; }
+  .score-ring {
+    min-width: 68px; height: 68px; border-radius: 50%;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    font-weight: 800; font-size: 20px; line-height: 1.1; background: #fff;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+  }
+  .audit-hero.pass .score-ring { color: var(--emerald); border: 3px solid var(--emerald); }
+  .audit-hero.warn .score-ring { color: var(--amber); border: 3px solid var(--amber); }
+  .audit-hero.error .score-ring { color: var(--rose); border: 3px solid var(--rose); }
+  .audit-cat {
+    border: 1px solid var(--border); border-radius: 10px; margin-bottom: 12px; overflow: hidden;
+  }
+  .audit-cat-head {
+    padding: 10px 14px; background: var(--surface-2); font-weight: 700;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    border-bottom: 1px solid var(--border);
+  }
+  .audit-item {
+    padding: 10px 14px; border-bottom: 1px solid #f1f5f9;
+    display: flex; gap: 10px; align-items: flex-start;
+  }
+  .audit-item:last-child { border-bottom: none; }
+  .audit-dot {
+    padding: 2px 7px; border-radius: 6px; font-size: 11px; font-weight: 700; white-space: nowrap; margin-top: 2px;
+  }
+  .audit-dot.error { background: #fee2e2; color: #991b1b; }
+  .audit-dot.warn { background: #fef3c7; color: #92400e; }
+  .audit-dot.info { background: #dbeafe; color: #1e40af; }
+  .audit-dot.pass { background: #d1fae5; color: #065f46; }
+  .audit-item-title { font-weight: 700; font-size: 13px; color: var(--text); }
+  .audit-item-detail { font-size: 12.2px; color: #475569; margin-top: 2px; }
+  .audit-item-sug { font-size: 12px; color: var(--primary); margin-top: 3px; }
+
+  .empty-state {
+    text-align: center; padding: 56px 20px; color: var(--text-muted);
+  }
+  .empty-state .big-emoji { font-size: 42px; margin-bottom: 10px; }
+  .spinner {
+    width: 15px; height: 15px; border: 2px solid rgba(255,255,255,0.4);
+    border-top-color: #fff; border-radius: 50%; display: inline-block;
+    animation: spin 0.7s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="brand">
+    <div class="brand-icon">票</div>
+    <div>
+      <h1>差旅报销票据整理助手</h1>
+      <p>自动识别重命名 · 抵扣联分拣 · 差旅报销单 Excel（含大写）· 2合1 缩放打印 PDF</p>
+    </div>
+  </div>
+  <div class="safety-pill">🛡️ 原文件夹只读 · 绝不改动原始票据</div>
+</div>
+
+<div class="container">
+  <!-- Step 1: Folder Picker -->
+  <div class="card">
+    <div class="folder-bar">
+      <div class="field">
+        <label>原始票据文件夹路径（包含高铁、机票、滴滴/高德、住宿、餐饮及支付截图）</label>
+        <div class="input-group">
+          <input type="text" id="sourceDir" placeholder="例如：D:\差旅报销\202611" />
+          <button class="btn" id="btnPick" onclick="pickFolder()">📂 选择文件夹</button>
+        </div>
+      </div>
+      <div class="field">
+        <label>输出子文件夹名称（建在原目录内）</label>
+        <input type="text" id="outputSubfolder" value="已整理" oninput="updateOutputHint()" />
+      </div>
+      <div>
+        <button class="btn btn-primary" id="btnScan" style="height: 36px; padding: 0 20px;" onclick="scanFolder()">
+          🔍 扫描并自动识别
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Placeholder before first scan -->
+  <div id="emptyState" class="card empty-state">
+    <div class="big-emoji">🧾</div>
+    <h3 style="margin:0 0 8px 0; color: var(--text);">请选择原始票据文件夹并点击「扫描并自动识别」</h3>
+    <p style="margin:0 0 14px 0;">程序会自动读取 PDF 电子票据与 OCR 识别图片截图，预览确认后再一键输出到新子文件夹。</p>
+    <button class="btn btn-ghost" id="btnDemoPath" style="display:none;" onclick="fillDemoPath()"></button>
+  </div>
+
+  <!-- Main Workspace after Scan -->
+  <div id="workspace" style="display:none;">
+    <!-- Summary Stats -->
+    <div class="stats-grid" id="statsGrid"></div>
+
+    <!-- Warnings Banner -->
+    <div class="warn-box" id="warnBox" style="display:none;">
+      <div class="warn-header" onclick="toggleWarns()">
+        <span id="warnTitle">⚠️ 核对提醒</span>
+        <span style="font-size:12px; font-weight:600;">展开/收起</span>
+      </div>
+      <ul class="warn-list" id="warnList"></ul>
+    </div>
+
+    <!-- Tabs Container -->
+    <div class="card" style="padding-top: 8px;">
+      <div class="tabs">
+        <button class="tab-btn active" data-tab="tabDocs" onclick="switchTab('tabDocs')">
+          📄 票据文件与重命名预览 (<span id="cntDocs">0</span>)
+        </button>
+        <button class="tab-btn" data-tab="tabExcel" onclick="switchTab('tabExcel')">
+          📊 差旅报销单 Excel 预览与编辑 (<span id="cntRows">0</span> 行)
+        </button>
+        <button class="tab-btn" data-tab="tabPrint" onclick="switchTab('tabPrint')">
+          🖨️ 打印排版与输出设置（2合1 · 75%）
+        </button>
+      </div>
+
+      <!-- TAB 1: Documents -->
+      <div id="tabDocs" class="tab-panel active">
+        <div class="toolbar-row">
+          <div class="pills" id="filterPills">
+            <button class="pill active" data-filter="all" onclick="setFilter('all')">全部</button>
+            <button class="pill" data-filter="rail" onclick="setFilter('rail')">高铁</button>
+            <button class="pill" data-filter="flight" onclick="setFilter('flight')">机票</button>
+            <button class="pill" data-filter="ride" onclick="setFilter('ride')">网约车</button>
+            <button class="pill" data-filter="hotel" onclick="setFilter('hotel')">住宿</button>
+            <button class="pill" data-filter="dining" onclick="setFilter('dining')">餐饮</button>
+            <button class="pill" data-filter="deductible" onclick="setFilter('deductible')">仅抵扣联</button>
+            <button class="pill" data-filter="warn" onclick="setFilter('warn')">待核对</button>
+          </div>
+          <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+            <label style="font-size:12px; color:var(--text-muted); display:flex; align-items:center; gap:5px;">
+              餐饮命名日期：
+              <select id="diningDateMode" style="width:auto; padding:4px 8px; font-size:12px;" onchange="recomputeDocs(true)">
+                <option value="payment" selected>按实际消费日（有支付截图时）</option>
+                <option value="invoice">按发票开票日</option>
+              </select>
+            </label>
+            <button class="btn btn-sm btn-ai" onclick="runAiAudit(true)">🧠 AI 一键查漏体检</button>
+            <button class="btn btn-sm" onclick="recomputeDocs(true)">🔄 重新配对并更新命名与表格</button>
+          </div>
+        </div>
+
+        <div class="table-wrap" style="max-height: 560px; overflow-y: auto;">
+          <table>
+            <thead>
+              <tr>
+                <th style="width:36px;">纳入</th>
+                <th style="width:185px;">原文件名</th>
+                <th style="width:112px;">票据类型</th>
+                <th style="width:105px;">日期</th>
+                <th style="width:62px;">时间</th>
+                <th style="width:128px;">出发-到达 / 城市</th>
+                <th style="width:82px;">金额(元)</th>
+                <th style="width:68px;">税票</th>
+                <th style="width:52px; text-align:center;" title="勾选后将自动归入 多打一份/多打一份.pdf">抵扣联</th>
+                <th style="width:90px;">状态</th>
+                <th style="min-width:215px;">重命名目标文件（均输出为 PDF）</th>
+                <th style="width:58px;">预览</th>
+              </tr>
+            </thead>
+            <tbody id="docsTbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- TAB 2: Excel Preview & Edit -->
+      <div id="tabExcel" class="tab-panel">
+        <div class="meta-grid">
+          <div class="field" style="grid-column: span 2;">
+            <label>报销单标题</label>
+            <input type="text" id="hdrTitle" />
+          </div>
+          <div class="field">
+            <label>部门</label>
+            <input type="text" id="hdrDept" />
+          </div>
+          <div class="field">
+            <label>姓名</label>
+            <input type="text" id="hdrPerson" />
+          </div>
+          <div class="field">
+            <label>出差事由</label>
+            <input type="text" id="hdrReason" />
+          </div>
+          <div class="field">
+            <label>填报日期（可留空）</label>
+            <input type="text" id="hdrDate" placeholder="如 2026-11-28" />
+          </div>
+          <div class="field" style="grid-column: span 2;">
+            <label>生成 Excel 文件名</label>
+            <input type="text" id="hdrFilename" />
+          </div>
+        </div>
+
+        <div class="toolbar-row">
+          <div style="font-size:12.5px; color:var(--text-muted);">
+            提示：表格已按单程出行日自动汇总；所有单元格均可直接修改，住宿入住日期和餐饮备注可在此微调。
+          </div>
+          <div style="display:flex; gap:8px;">
+            <button class="btn btn-sm" onclick="addTripRow()">➕ 新增一行</button>
+            <button class="btn btn-sm" onclick="recomputeDocs(true)">🔄 按票据清单重新汇总</button>
+          </div>
+        </div>
+
+        <div class="table-wrap" style="max-height: 480px; overflow-y: auto;">
+          <table>
+            <thead>
+              <tr>
+                <th style="width:42px;">出发月</th>
+                <th style="width:42px;">日</th>
+                <th style="width:60px;">时间</th>
+                <th style="width:66px;">出发地</th>
+                <th style="width:42px;">到达月</th>
+                <th style="width:42px;">日</th>
+                <th style="width:66px;">到达地</th>
+                <th style="width:82px;">交通方式</th>
+                <th style="width:72px;">交通费</th>
+                <th style="width:70px;">出租车</th>
+                <th style="width:74px;">住宿票型</th>
+                <th style="width:72px;">住宿费</th>
+                <th style="width:44px;">餐天</th>
+                <th style="width:70px;">餐费</th>
+                <th style="width:76px;">其他金额</th>
+                <th style="width:80px;">行合计</th>
+                <th style="min-width:230px;">备注（住宿区间 / 餐饮接待说明）</th>
+                <th style="width:46px;">操作</th>
+              </tr>
+            </thead>
+            <tbody id="excelTbody"></tbody>
+          </table>
+        </div>
+
+        <div class="excel-total-bar">
+          <div>
+            <span style="font-weight:700; color:#1e40af;">合计大写：</span>
+            <strong id="excelTotalCn" style="font-size:15px; color:#0f172a;">零元整</strong>
+          </div>
+          <div style="display:flex; gap:16px; flex-wrap:wrap; font-size:13px;">
+            <span>交通：<strong id="sumTransit">0</strong></span>
+            <span>出租车：<strong id="sumTaxi">0</strong></span>
+            <span>住宿：<strong id="sumHotel">0</strong></span>
+            <span>餐饮：<strong id="sumMeal">0</strong></span>
+            <span>报销总计：<strong id="sumGrand" style="font-size:16px; color:var(--primary);">¥0.00</strong></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 3: Print Layout & Output Settings -->
+      <div id="tabPrint" class="tab-panel">
+        <div class="print-grid">
+          <div>
+            <div class="opt-group">
+              <h4>1. 输出内容选择（全部生成在子文件夹内）</h4>
+              <label class="chk-row"><input type="checkbox" id="optRenamed" checked /> 输出重命名后的单张票据 PDF（图片截图自动转 PDF）</label>
+              <label class="chk-row"><input type="checkbox" id="optExcel" checked /> 生成差旅费报销单 Excel（自动填好公式与中文大写）</label>
+              <label class="chk-row" style="padding-left:24px;"><input type="checkbox" id="optExcelPdf" checked /> 同时调用本机 Excel 导出 <code>差旅报销单.pdf</code></label>
+              <label class="chk-row"><input type="checkbox" id="optTotalPdf" checked /> 合并所有票据为一份总打印 PDF</label>
+              <div style="padding-left:24px; margin-bottom:10px;">
+                <input type="text" id="totalPdfName" value="报销单_全部票据打印版.pdf" style="max-width:300px;" />
+              </div>
+              <label class="chk-row"><input type="checkbox" id="optDedPdf" checked /> 生成抵扣联 <code>多打一份\多打一份.pdf</code>（高铁 + 机票 + 专票）</label>
+              <label class="chk-row" style="padding-left:24px;"><input type="checkbox" id="optDedSingles" /> 同时在 <code>多打一份</code> 中额外保留单张拷贝（默认仅合并为一份）</label>
+            </div>
+
+            <div class="opt-group">
+              <h4>2. 打印排版与缩放设置（适配报销粘贴纸尺寸）</h4>
+              <div class="field" style="margin-bottom:12px;">
+                <label>拼版模式</label>
+                <select id="layoutMode" onchange="refresh2UpPreview()">
+                  <option value="2up" selected>每页 2 张票据（A4 竖版上下平分，适合裁切粘贴）</option>
+                  <option value="1up">每页 1 张票据</option>
+                </select>
+              </div>
+              <div class="field" style="margin-bottom:12px;">
+                <label>
+                  票据缩放比例：<strong id="scaleLabel" style="color:var(--primary); font-size:14px;">75%</strong>
+                  <span id="sizeHint" style="font-weight:400; margin-left:8px;">（向上对齐裁切后每张高约 111 mm，底部留白约 74 mm 裁去即装订）</span>
+                </label>
+                <input type="range" id="scalePercent" min="55" max="95" step="1" value="75" style="width:100%;"
+                  oninput="onScaleSlide()" onchange="refresh2UpPreview()" />
+              </div>
+              <div class="field" style="margin-bottom:12px;">
+                <label>竖版单据（如滴滴行程单、微信支付截图）排版方式</label>
+                <select id="portraitMode" onchange="refresh2UpPreview()">
+                  <option value="smart_crop" selected>智能裁去行程单底部大片空白，放大居中（推荐，字迹最清晰）</option>
+                  <option value="rotate">竖版自动旋转 90° 横排放大</option>
+                  <option value="fit">保持原始竖版比例居中缩放</option>
+                </select>
+              </div>
+              <label class="chk-row"><input type="checkbox" id="alignTop" checked onchange="onScaleSlide(); refresh2UpPreview()" /> 向上对齐紧凑排版（形成中间 + 下方双裁剪线，裁下直接装订免二次裁边）</label>
+              <label class="chk-row"><input type="checkbox" id="cutLine" checked onchange="refresh2UpPreview()" /> 绘制浅灰色裁剪虚线（中间裁剪线 + 下方裁剪线）</label>
+              <label class="chk-row"><input type="checkbox" id="ded2up" checked /> <code>多打一份.pdf</code> 同样使用每页 2 张 + 向上对齐缩放</label>
+            </div>
+          </div>
+
+          <div>
+            <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:8px;">
+              <strong>A4 实际排版效果预览（取前两类票据实时渲染）</strong>
+              <button class="btn btn-sm" onclick="refresh2UpPreview()">🔄 刷新效果图</button>
+            </div>
+            <div class="preview-stage" id="previewStage">
+              <div style="color:var(--text-muted);">切换到此页后将自动生成真实 A4 排版预览...</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Sticky Bottom Action Bar -->
+<div class="bottom-bar" id="bottomBar" style="display:none;">
+  <div class="out-path-hint">
+    将输出到新子文件夹：<code id="outPathPreview"></code>
+    <span style="margin-left:10px;" id="bottomSummary"></span>
+  </div>
+  <div style="display:flex; gap:10px; align-items:center;">
+    <button class="btn btn-ai" id="btnAiCheck" style="padding:10px 18px; font-size:13.5px;" onclick="runAiAudit(true)">
+      🧠 AI 智能查漏体检
+    </button>
+    <button class="btn btn-success" id="btnGenerate" style="padding:10px 24px; font-size:14px;" onclick="generateAll()">
+      ✨ 一键生成整理结果
+    </button>
+  </div>
+</div>
+
+<!-- AI Audit Modal -->
+<div class="modal-backdrop" id="auditModal" onclick="if(event.target===this) closeModal('auditModal')">
+  <div class="modal" style="max-width:840px;">
+    <div class="modal-head">
+      <span>🧠 AI 智能查漏体检报告（行程闭环 · 餐饮支付 · 住宿天数 · 抬头防重 · 账票对账）</span>
+      <button class="btn btn-sm" onclick="closeModal('auditModal')">✕ 关闭</button>
+    </div>
+    <div class="modal-body" id="auditModalBody"></div>
+    <div class="modal-foot" style="justify-content:space-between;">
+      <div style="display:flex; align-items:center; gap:8px; font-size:12.5px; color:var(--text-muted);">
+        <span>常驻出发地：</span>
+        <input type="text" id="auditHomeCity" value="上海" style="width:82px; padding:4px 8px; font-size:12.5px;" />
+        <button class="btn btn-sm" onclick="runAiAudit(true)">🔄 重新体检</button>
+      </div>
+      <button class="btn btn-primary" onclick="closeModal('auditModal')">我知道了</button>
+    </div>
+  </div>
+</div>
+
+<!-- File Preview Modal -->
+<div class="modal-backdrop" id="fileModal" onclick="if(event.target===this) closeModal('fileModal')">
+  <div class="modal">
+    <div class="modal-head">
+      <span id="fileModalTitle">原件预览</span>
+      <button class="btn btn-sm" onclick="closeModal('fileModal')">✕ 关闭</button>
+    </div>
+    <div class="modal-body" id="fileModalBody" style="padding:0; background:#1e293b; min-height:72vh; display:flex; align-items:center; justify-content:center;"></div>
+  </div>
+</div>
+
+<!-- Result Modal -->
+<div class="modal-backdrop" id="resultModal" onclick="if(event.target===this) closeModal('resultModal')">
+  <div class="modal" style="max-width:640px;">
+    <div class="modal-head">
+      <span>✅ 整理生成完成</span>
+      <button class="btn btn-sm" onclick="closeModal('resultModal')">✕ 关闭</button>
+    </div>
+    <div class="modal-body" id="resultModalBody"></div>
+    <div class="modal-foot">
+      <button class="btn" onclick="closeModal('resultModal')">继续微调</button>
+      <button class="btn btn-primary" id="btnOpenOutput" onclick="openOutputFolder()">📂 打开输出文件夹</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const STATE = {
+  sourceDir: "",
+  docs: [],
+  tripRows: [],
+  header: {},
+  warnings: [],
+  filter: "all",
+  lastOutputDir: "",
+  previewLoaded: false,
+};
+
+const TYPE_LABELS = {
+  rail: "高铁",
+  flight: "机票",
+  ride_invoice: "网约车发票",
+  ride_itinerary: "网约车行程单",
+  hotel_invoice: "住宿发票",
+  hotel_folio: "住宿水单",
+  hotel_order_ref: "住宿订单参考图",
+  dining_invoice: "餐饮发票",
+  dining_payment: "餐饮支付记录",
+  other: "其他",
+};
+
+function fmtAmt(v) {
+  if (v === null || v === undefined || v === "" || Number(v) === 0) return "";
+  const n = Math.round(Number(v) * 100) / 100;
+  return String(n);
+}
+
+function round2(v) {
+  return Math.round((Number(v) || 0) * 100) / 100;
+}
+
+function rmbUppercase(amount) {
+  const neg = amount < 0;
+  const totalFen = Math.round(Math.abs(amount) * 100);
+  if (totalFen === 0) return "零元整";
+  const digits = "零壹贰叁肆伍陆柒捌玖";
+  const smallUnits = ["", "拾", "佰", "仟"];
+  const bigUnits = ["", "万", "亿", "兆"];
+  const yuan = Math.floor(totalFen / 100);
+  const jiao = Math.floor((totalFen % 100) / 10);
+  const fen = totalFen % 10;
+
+  function four(n) {
+    let res = "", zero = false;
+    for (let i = 0; i < 4; i++) {
+      const d = Math.floor(n / Math.pow(10, 3 - i)) % 10;
+      if (d === 0) { if (res) zero = true; }
+      else {
+        if (zero) { res += "零"; zero = false; }
+        res += digits[d] + smallUnits[3 - i];
+      }
+    }
+    return res;
+  }
+
+  let yuanStr = "";
+  if (yuan > 0) {
+    const groups = [];
+    let tmp = yuan;
+    while (tmp > 0) { groups.push(tmp % 10000); tmp = Math.floor(tmp / 10000); }
+    let parts = [], needZero = false;
+    for (let i = groups.length - 1; i >= 0; i--) {
+      const g = groups[i];
+      if (g === 0) { if (parts.length) needZero = true; }
+      else {
+        if (needZero || (parts.length && g < 1000)) parts.push("零");
+        parts.push(four(g) + bigUnits[i]);
+        needZero = false;
+      }
+    }
+    yuanStr = parts.join("") + "元";
+  }
+
+  let tail = "";
+  if (jiao === 0 && fen === 0) tail = "整";
+  else if (jiao > 0 && fen === 0) tail = digits[jiao] + "角整";
+  else if (jiao === 0 && fen > 0) tail = (yuan > 0 ? "零" : "") + digits[fen] + "分";
+  else tail = digits[jiao] + "角" + digits[fen] + "分";
+  return (neg ? "负" : "") + yuanStr + tail;
+}
+
+function esc(s) {
+  return String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+}
+
+// Restore last folder and load local config defaults
+let DEMO_PATH = "";
+window.addEventListener("DOMContentLoaded", async () => {
+  const saved = localStorage.getItem("reimb_last_dir");
+  if (saved) document.getElementById("sourceDir").value = saved;
+  try {
+    const res = await fetch("/api/config");
+    if (res.ok) {
+      const cfg = await res.json();
+      if (cfg.home_city) {
+        const hc = document.getElementById("auditHomeCity");
+        if (hc) hc.value = cfg.home_city;
+      }
+      if (cfg.demo_path) {
+        DEMO_PATH = cfg.demo_path;
+        const btn = document.getElementById("btnDemoPath");
+        if (btn) {
+          btn.textContent = "快速填入预设路径：" + DEMO_PATH;
+          btn.style.display = "inline-flex";
+        }
+      }
+    }
+  } catch (e) {}
+});
+
+function fillDemoPath() {
+  if (!DEMO_PATH) return;
+  document.getElementById("sourceDir").value = DEMO_PATH;
+  scanFolder();
+}
+
+async function pickFolder() {
+  const btn = document.getElementById("btnPick");
+  btn.disabled = true;
+  btn.textContent = "等待选择...";
+  try {
+    const cur = document.getElementById("sourceDir").value.trim();
+    const res = await fetch("/api/pick-folder" + (cur ? "?initial_dir=" + encodeURIComponent(cur) : ""), { method: "POST" });
+    const data = await res.json();
+    if (data.path) {
+      document.getElementById("sourceDir").value = data.path;
+      localStorage.setItem("reimb_last_dir", data.path);
+      updateOutputHint();
+    }
+  } catch (e) {
+    alert("选择文件夹失败：" + e);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "📂 选择文件夹";
+  }
+}
+
+async function scanFolder() {
+  const src = document.getElementById("sourceDir").value.trim();
+  if (!src) { alert("请先选择或输入原始票据文件夹路径"); return; }
+  localStorage.setItem("reimb_last_dir", src);
+
+  const btn = document.getElementById("btnScan");
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span> 正在识别票据...';
+  try {
+    const mode = document.getElementById("diningDateMode")?.value || "payment";
+    const res = await fetch("/api/scan", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ source_dir: src, dining_date_mode: mode }),
+    });
+    if (!res.ok) {
+      const err = await res.json();
+      throw new Error(err.detail || "扫描失败");
+    }
+    const data = await res.json();
+    STATE.sourceDir = data.source_dir;
+    STATE.docs = data.docs;
+    STATE.tripRows = data.trip_rows;
+    STATE.header = data.header;
+    STATE.warnings = data.warnings;
+    STATE.audit = data.audit || null;
+    STATE.previewLoaded = false;
+
+    document.getElementById("sourceDir").value = data.source_dir;
+    document.getElementById("emptyState").style.display = "none";
+    document.getElementById("workspace").style.display = "block";
+    document.getElementById("bottomBar").style.display = "flex";
+
+    fillHeaderInputs();
+    renderAll();
+    updateAiButtonBadge();
+  } catch (e) {
+    alert("扫描识别出错：" + e.message);
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = "🔍 扫描并自动识别";
+  }
+}
+
+async function recomputeDocs(rebuildRows) {
+  const mode = document.getElementById("diningDateMode").value;
+  try {
+    const res = await fetch("/api/recompute", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ docs: STATE.docs, dining_date_mode: mode, rebuild_rows: !!rebuildRows }),
+    });
+    const data = await res.json();
+    STATE.docs = data.docs;
+    STATE.warnings = data.warnings;
+    if (rebuildRows && data.trip_rows) {
+      STATE.tripRows = data.trip_rows;
+      if (data.header) {
+        STATE.header.attachment_count = data.header.attachment_count;
+        if (!document.getElementById("hdrFilename").value) {
+          STATE.header.excel_filename = data.header.excel_filename;
+          fillHeaderInputs();
+        }
+      }
+    }
+    renderAll();
+  } catch (e) {
+    alert("重新计算失败：" + e);
+  }
+}
+
+function fillHeaderInputs() {
+  document.getElementById("hdrTitle").value = STATE.header.title || "";
+  document.getElementById("hdrDept").value = STATE.header.department || "";
+  document.getElementById("hdrPerson").value = STATE.header.person_name || "";
+  document.getElementById("hdrReason").value = STATE.header.reason || "";
+  document.getElementById("hdrDate").value = STATE.header.report_date || "";
+  document.getElementById("hdrFilename").value = STATE.header.excel_filename || "";
+}
+
+function renderAll() {
+  renderStats();
+  renderWarnings();
+  renderDocsTable();
+  renderExcelTable();
+  updateOutputHint();
+}
+
+function calcTripTotals() {
+  let transit = 0, taxi = 0, hotel = 0, meal = 0, other = 0;
+  for (const r of STATE.tripRows) {
+    transit = round2(transit + (Number(r.transit_amount) || 0));
+    taxi = round2(taxi + (Number(r.taxi_amount) || 0));
+    hotel = round2(hotel + (Number(r.hotel_amount) || 0));
+    meal = round2(meal + (Number(r.meal_amount) || 0));
+    other = round2(other + (Number(r.bus_amount) || 0) + (Number(r.other_transit_amount) || 0) + (Number(r.other_amount) || 0));
+  }
+  const grand = round2(transit + taxi + hotel + meal + other);
+  return { transit, taxi, hotel, meal, other, grand };
+}
+
+function renderStats() {
+  const inc = STATE.docs.filter(d => d.included);
+  const rail = inc.filter(d => d.doc_type === "rail").length;
+  const flight = inc.filter(d => d.doc_type === "flight").length;
+  const rideInv = inc.filter(d => d.doc_type === "ride_invoice").length;
+  const rideIti = inc.filter(d => d.doc_type === "ride_itinerary").length;
+  const hotel = inc.filter(d => d.doc_type === "hotel_invoice").length;
+  const hotelSpec = inc.filter(d => d.doc_type === "hotel_invoice" && d.tax_type === "专票").length;
+  const dinInv = inc.filter(d => d.doc_type === "dining_invoice").length;
+  const dinPay = inc.filter(d => d.doc_type === "dining_payment").length;
+  const ded = inc.filter(d => d.deductible).length;
+  const totals = calcTripTotals();
+
+  document.getElementById("cntDocs").textContent = inc.length;
+  document.getElementById("cntRows").textContent = STATE.tripRows.length;
+
+  document.getElementById("statsGrid").innerHTML = `
+    <div class="stat-card">
+      <div class="stat-label">有效票据附件</div>
+      <div class="stat-val">${inc.length} <span style="font-size:13px;font-weight:500;">张</span></div>
+      <div class="stat-sub">共扫描 ${STATE.docs.length} 个文件</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">高铁 / 机票</div>
+      <div class="stat-val">${rail} / ${flight}</div>
+      <div class="stat-sub">全部自动入抵扣联</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">网约车（发票/行程单）</div>
+      <div class="stat-val">${rideInv} / ${rideIti}</div>
+      <div class="stat-sub">${rideInv === rideIti ? "数量一致" : "请核对配对"}</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">住宿 / 餐饮</div>
+      <div class="stat-val">${hotel} / ${dinInv}</div>
+      <div class="stat-sub">住宿专票 ${hotelSpec} 张 · 支付图 ${dinPay} 张</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">多打一份（抵扣联）</div>
+      <div class="stat-val" style="color:var(--purple);">${ded} <span style="font-size:13px;font-weight:500;">张</span></div>
+      <div class="stat-sub">高铁+机票+专票</div>
+    </div>
+    <div class="stat-card highlight">
+      <div class="stat-label">预计报销总金额</div>
+      <div class="stat-val" style="color:var(--primary);">¥ ${totals.grand.toFixed(2)}</div>
+      <div class="stat-sub" style="color:#1e40af; font-weight:600;">${rmbUppercase(totals.grand)}</div>
+    </div>
+  `;
+}
+
+function renderWarnings() {
+  const box = document.getElementById("warnBox");
+  const list = document.getElementById("warnList");
+  if (!STATE.warnings || STATE.warnings.length === 0) {
+    box.style.display = "none";
+    return;
+  }
+  box.style.display = "block";
+  document.getElementById("warnTitle").textContent = `⚠️ 智能核对提醒（共 ${STATE.warnings.length} 条，建议过目确认）`;
+  list.innerHTML = STATE.warnings.map(w => `<li>${esc(w)}</li>`).join("");
+}
+
+function toggleWarns() {
+  const el = document.getElementById("warnList");
+  el.style.display = el.style.display === "none" ? "block" : "none";
+}
+
+function setFilter(f) {
+  STATE.filter = f;
+  document.querySelectorAll("#filterPills .pill").forEach(p => {
+    p.classList.toggle("active", p.dataset.filter === f);
+  });
+  renderDocsTable();
+}
+
+function matchFilter(d) {
+  const f = STATE.filter;
+  if (f === "all") return true;
+  if (f === "rail") return d.doc_type === "rail";
+  if (f === "flight") return d.doc_type === "flight";
+  if (f === "ride") return d.doc_type === "ride_invoice" || d.doc_type === "ride_itinerary";
+  if (f === "hotel") return d.doc_type === "hotel_invoice" || d.doc_type === "hotel_folio";
+  if (f === "dining") return d.doc_type === "dining_invoice" || d.doc_type === "dining_payment";
+  if (f === "deductible") return d.deductible;
+  if (f === "warn") return (d.warnings && d.warnings.length > 0) || d.pair_status === "missing_partner" || d.doc_type === "other";
+  return true;
+}
+
+function localRebuildTargetName(d) {
+  const mmdd = (d.date && d.date.length === 10) ? (d.date.slice(5,7) + d.date.slice(8,10)) : (d.mmdd || "0000");
+  d.mmdd = mmdd;
+  const amt = fmtAmt(d.amount) || "0";
+  let base = "";
+  if (d.doc_type === "rail") base = `${mmdd} 高铁 ${d.from_city || ""}-${d.to_city || ""} ${amt}`;
+  else if (d.doc_type === "flight") base = `${mmdd} 飞机 ${d.from_city || ""}-${d.to_city || ""} ${amt}`;
+  else if (d.doc_type === "ride_invoice") base = `${mmdd} 网约车 ${amt}`;
+  else if (d.doc_type === "ride_itinerary") base = `${mmdd} 网约车 ${amt}行程单`;
+  else if (d.doc_type === "hotel_invoice") base = `${mmdd} 住宿${d.city ? " " + d.city : ""} ${amt}`;
+  else if (d.doc_type === "hotel_folio") base = `${mmdd} 住宿${d.city ? " " + d.city : ""} ${amt}水单`;
+  else if (d.doc_type === "dining_invoice") base = `${mmdd} 餐饮 ${amt}`;
+  else if (d.doc_type === "dining_payment") base = `${mmdd} 餐饮 ${amt}支付记录`;
+  else base = `${mmdd} 其他 ${d.source_name.replace(/\.[^.]+$/, "")}`;
+  d.target_name = base.replace(/\s+/g, " ").trim() + ".pdf";
+}
+
+function renderDocsTable() {
+  const tbody = document.getElementById("docsTbody");
+  const filtered = STATE.docs.filter(matchFilter);
+
+  tbody.innerHTML = filtered.map(d => {
+    const idx = STATE.docs.indexOf(d);
+    const hasWarn = (d.warnings && d.warnings.length > 0) || d.pair_status === "missing_partner";
+    const routeVal = (d.doc_type === "rail" || d.doc_type === "flight")
+      ? `${d.from_city || ""}-${d.to_city || ""}`
+      : (d.city || "");
+
+    let statusHtml = "";
+    if (d.pair_status === "paired") {
+      statusHtml += d.is_split_payment
+        ? '<span class="badge b-green">拼单已配对</span> '
+        : '<span class="badge b-green">已配对</span> ';
+    } else if (d.pair_status === "missing_partner") statusHtml += '<span class="badge b-rose">缺配对</span> ';
+    if (d.used_ocr) statusHtml += '<span class="badge b-purple">OCR</span> ';
+    if (d.is_image) statusHtml += '<span class="badge b-blue">图片→PDF</span> ';
+    if (d.notes) statusHtml += `<div style="font-size:11px;color:#64748b;margin-top:2px;">${esc(d.notes)}</div>`;
+
+    const taxBadge = d.tax_type === "专票" ? "b-purple" : (d.tax_type === "客票" ? "b-indigo" : "b-gray");
+
+    return `
+      <tr class="${!d.included ? "excluded" : (hasWarn ? "row-warn" : "")}">
+        <td style="text-align:center;">
+          <input type="checkbox" ${d.included ? "checked" : ""} onchange="onDocField(${idx}, 'included', this.checked)" />
+        </td>
+        <td title="${esc(d.source_name)}" style="max-width:185px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
+          ${esc(d.source_name)}
+        </td>
+        <td>
+          <select class="cell-input" onchange="onDocTypeChange(${idx}, this.value)">
+            ${Object.entries(TYPE_LABELS).map(([k, v]) => `<option value="${k}" ${d.doc_type===k?"selected":""}>${v}</option>`).join("")}
+          </select>
+        </td>
+        <td><input class="cell-input" type="text" value="${esc(d.date)}" placeholder="YYYY-MM-DD" onchange="onDocField(${idx}, 'date', this.value)" /></td>
+        <td><input class="cell-input" type="text" value="${esc(d.time)}" placeholder="HH:MM" onchange="onDocField(${idx}, 'time', this.value)" /></td>
+        <td><input class="cell-input" type="text" value="${esc(routeVal)}" placeholder="出发-到达/城市" onchange="onDocRouteChange(${idx}, this.value)" /></td>
+        <td><input class="cell-input" type="number" step="0.01" value="${d.amount || ""}" onchange="onDocField(${idx}, 'amount', parseFloat(this.value)||0)" /></td>
+        <td>${d.tax_type ? `<span class="badge ${taxBadge}">${esc(d.tax_type)}</span>` : "-"}</td>
+        <td style="text-align:center;">
+          <input type="checkbox" ${d.deductible ? "checked" : ""} onchange="onDocField(${idx}, 'deductible', this.checked)" />
+        </td>
+        <td>${statusHtml || '<span class="badge b-gray">正常</span>'}</td>
+        <td><input class="cell-input" type="text" value="${esc(d.target_name)}" onchange="STATE.docs[${idx}].target_name = this.value" style="font-family:Consolas,monospace; font-size:12px;" /></td>
+        <td><button class="btn btn-sm btn-ghost" onclick="openFilePreview(${idx})">查看</button></td>
+      </tr>
+    `;
+  }).join("");
+}
+
+function onDocField(idx, field, val) {
+  const d = STATE.docs[idx];
+  d[field] = val;
+  if (field === "date" || field === "amount") {
+    localRebuildTargetName(d);
+  }
+  renderStats();
+  renderDocsTable();
+  updateOutputHint();
+}
+
+function onDocTypeChange(idx, val) {
+  const d = STATE.docs[idx];
+  d.doc_type = val;
+  d.deductible = (val === "rail" || val === "flight" || d.tax_type === "专票");
+  localRebuildTargetName(d);
+  renderStats();
+  renderDocsTable();
+}
+
+function onDocRouteChange(idx, val) {
+  const d = STATE.docs[idx];
+  if (d.doc_type === "rail" || d.doc_type === "flight") {
+    const parts = val.split(/[-—–→]/);
+    d.from_city = (parts[0] || "").trim();
+    d.to_city = (parts[1] || "").trim();
+  } else {
+    d.city = val.trim();
+  }
+  localRebuildTargetName(d);
+  renderDocsTable();
+}
+
+function renderExcelTable() {
+  const tbody = document.getElementById("excelTbody");
+  tbody.innerHTML = STATE.tripRows.map((r, idx) => {
+    const rowSum = round2(
+      (Number(r.transit_amount)||0) + (Number(r.taxi_amount)||0) + (Number(r.bus_amount)||0) +
+      (Number(r.other_transit_amount)||0) + (Number(r.hotel_amount)||0) + (Number(r.meal_amount)||0) + (Number(r.other_amount)||0)
+    );
+    return `
+      <tr>
+        <td><input class="cell-input" type="number" value="${r.dep_month ?? ""}" onchange="onRowEdit(${idx},'dep_month', this.value?parseInt(this.value):null)" /></td>
+        <td><input class="cell-input" type="number" value="${r.dep_day ?? ""}" onchange="onRowEdit(${idx},'dep_day', this.value?parseInt(this.value):null)" /></td>
+        <td><input class="cell-input" type="text" value="${esc(r.dep_time)}" onchange="onRowEdit(${idx},'dep_time', this.value)" /></td>
+        <td><input class="cell-input" type="text" value="${esc(r.dep_place)}" onchange="onRowEdit(${idx},'dep_place', this.value)" /></td>
+        <td><input class="cell-input" type="number" value="${r.arr_month ?? ""}" onchange="onRowEdit(${idx},'arr_month', this.value?parseInt(this.value):null)" /></td>
+        <td><input class="cell-input" type="number" value="${r.arr_day ?? ""}" onchange="onRowEdit(${idx},'arr_day', this.value?parseInt(this.value):null)" /></td>
+        <td><input class="cell-input" type="text" value="${esc(r.arr_place)}" onchange="onRowEdit(${idx},'arr_place', this.value)" /></td>
+        <td><input class="cell-input" type="text" value="${esc(r.transit_type)}" onchange="onRowEdit(${idx},'transit_type', this.value)" /></td>
+        <td><input class="cell-input" type="number" step="0.01" value="${r.transit_amount ?? ""}" onchange="onRowEdit(${idx},'transit_amount', this.value?parseFloat(this.value):null)" /></td>
+        <td><input class="cell-input" type="number" step="0.01" value="${r.taxi_amount ?? ""}" onchange="onRowEdit(${idx},'taxi_amount', this.value?parseFloat(this.value):null)" /></td>
+        <td><input class="cell-input" type="text" value="${esc(r.hotel_type)}" placeholder="专票/普票" onchange="onRowEdit(${idx},'hotel_type', this.value)" /></td>
+        <td><input class="cell-input" type="number" step="0.01" value="${r.hotel_amount ?? ""}" onchange="onRowEdit(${idx},'hotel_amount', this.value?parseFloat(this.value):null)" /></td>
+        <td><input class="cell-input" type="number" value="${r.meal_days ?? ""}" onchange="onRowEdit(${idx},'meal_days', this.value?parseInt(this.value):null)" /></td>
+        <td><input class="cell-input" type="number" step="0.01" value="${r.meal_amount ?? ""}" onchange="onRowEdit(${idx},'meal_amount', this.value?parseFloat(this.value):null)" /></td>
+        <td><input class="cell-input" type="number" step="0.01" value="${r.other_amount ?? ""}" onchange="onRowEdit(${idx},'other_amount', this.value?parseFloat(this.value):null)" /></td>
+        <td style="font-weight:700; color:var(--primary); white-space:nowrap;">${rowSum.toFixed(2)}</td>
+        <td><input class="cell-input" type="text" value="${esc(r.remark)}" onchange="onRowEdit(${idx},'remark', this.value)" /></td>
+        <td><button class="btn btn-sm btn-ghost" style="color:var(--rose);" onclick="deleteTripRow(${idx})">删</button></td>
+      </tr>
+    `;
+  }).join("");
+
+  const t = calcTripTotals();
+  document.getElementById("sumTransit").textContent = "¥" + t.transit.toFixed(2);
+  document.getElementById("sumTaxi").textContent = "¥" + t.taxi.toFixed(2);
+  document.getElementById("sumHotel").textContent = "¥" + t.hotel.toFixed(2);
+  document.getElementById("sumMeal").textContent = "¥" + t.meal.toFixed(2);
+  document.getElementById("sumGrand").textContent = "¥" + t.grand.toFixed(2);
+  document.getElementById("excelTotalCn").textContent = "人民币 " + rmbUppercase(t.grand);
+}
+
+function onRowEdit(idx, field, val) {
+  STATE.tripRows[idx][field] = val;
+  if (field === "taxi_amount") {
+    STATE.tripRows[idx].taxi_label = val ? "出租车" : "";
+  }
+  renderExcelTable();
+  renderStats();
+}
+
+function addTripRow() {
+  STATE.tripRows.push({
+    id: "row_manual_" + Date.now(),
+    dep_month: null, dep_day: null, dep_time: "", dep_place: "",
+    arr_month: null, arr_day: null, arr_time: "", arr_place: "",
+    transit_type: "", transit_amount: null,
+    taxi_label: "", taxi_amount: null,
+    bus_label: "", bus_amount: null,
+    other_transit_label: "", other_transit_amount: null,
+    hotel_type: "", hotel_amount: null,
+    meal_days: null, meal_amount: null,
+    other_item: "", other_amount: null,
+    project_name: "", remark: "", doc_ids: [],
+  });
+  renderExcelTable();
+  renderStats();
+}
+
+function deleteTripRow(idx) {
+  STATE.tripRows.splice(idx, 1);
+  renderExcelTable();
+  renderStats();
+}
+
+function switchTab(tabId) {
+  document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === tabId));
+  document.querySelectorAll(".tab-panel").forEach(p => p.classList.toggle("active", p.id === tabId));
+  if (tabId === "tabPrint" && !STATE.previewLoaded && STATE.docs.length > 0) {
+    refresh2UpPreview();
+  }
+}
+
+function onScaleSlide() {
+  const v = parseInt(document.getElementById("scalePercent").value, 10);
+  const topMode = document.getElementById("alignTop")?.checked ?? true;
+  document.getElementById("scaleLabel").textContent = v + "%";
+  const slipH = Math.round(148.5 * v / 100);
+  const wasteH = Math.max(0, Math.round(297 - slipH * 2));
+  if (topMode) {
+    document.getElementById("sizeHint").textContent = `（向上对齐裁切后每张高约 ${slipH} mm，底部留白约 ${wasteH} mm 裁去即装订）`;
+  } else {
+    const w = Math.round(210 * v / 100);
+    const h = Math.round(140 * v / 100);
+    document.getElementById("sizeHint").textContent = `（居中排版，画面约 ${w} × ${h} mm，半张 A4 高 148.5 mm）`;
+  }
+}
+
+function collectSettings() {
+  return {
+    output_subfolder: document.getElementById("outputSubfolder").value.trim() || "已整理",
+    layout_mode: document.getElementById("layoutMode").value,
+    scale_percent: parseInt(document.getElementById("scalePercent").value, 10) || 75,
+    align_top: document.getElementById("alignTop")?.checked ?? true,
+    cut_line: document.getElementById("cutLine").checked,
+    portrait_mode: document.getElementById("portraitMode").value,
+    deductible_2up: document.getElementById("ded2up").checked,
+    deductible_keep_singles: document.getElementById("optDedSingles").checked,
+    export_excel_pdf: document.getElementById("optExcelPdf").checked,
+    generate_renamed_files: document.getElementById("optRenamed").checked,
+    generate_excel: document.getElementById("optExcel").checked,
+    generate_total_pdf: document.getElementById("optTotalPdf").checked,
+    generate_deductible_pdf: document.getElementById("optDedPdf").checked,
+    total_pdf_name: document.getElementById("totalPdfName").value.trim() || "报销单_全部票据打印版.pdf",
+    dining_date_mode: document.getElementById("diningDateMode").value,
+  };
+}
+
+function collectHeader() {
+  return {
+    title: document.getElementById("hdrTitle").value.trim(),
+    department: document.getElementById("hdrDept").value.trim(),
+    person_name: document.getElementById("hdrPerson").value.trim(),
+    reason: document.getElementById("hdrReason").value.trim(),
+    report_date: document.getElementById("hdrDate").value.trim(),
+    excel_filename: document.getElementById("hdrFilename").value.trim() || "差旅费报销单.xlsx",
+    attachment_count: STATE.docs.filter(d => d.included).length,
+  };
+}
+
+async function refresh2UpPreview() {
+  const stage = document.getElementById("previewStage");
+  stage.innerHTML = '<div style="color:#475569;">正在渲染真实 A4 排版效果图...</div>';
+  try {
+    const res = await fetch("/api/preview-2up", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ docs: STATE.docs, settings: collectSettings() }),
+    });
+    if (!res.ok) throw new Error("渲染预览失败");
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    stage.innerHTML = `<img src="${url}" alt="A4 2合1 预览" /><div style="font-size:12px; color:#475569; margin-top:8px;">标准 A4 竖版预览 · 缩放 ${document.getElementById("scalePercent").value}%</div>`;
+    STATE.previewLoaded = true;
+  } catch (e) {
+    stage.innerHTML = `<div style="color:var(--rose);">预览失败：${esc(e.message)}</div>`;
+  }
+}
+
+function updateOutputHint() {
+  const sub = document.getElementById("outputSubfolder").value.trim() || "已整理";
+  const dir = STATE.sourceDir ? (STATE.sourceDir.replace(/[\\\/]+$/, "") + "\\" + sub) : "";
+  document.getElementById("outPathPreview").textContent = dir;
+  const inc = STATE.docs.filter(d => d.included).length;
+  const ded = STATE.docs.filter(d => d.included && d.deductible).length;
+  document.getElementById("bottomSummary").textContent = `纳入 ${inc} 张附件 · 抵扣联 ${ded} 张`;
+}
+
+function openFilePreview(idx) {
+  const d = STATE.docs[idx];
+  document.getElementById("fileModalTitle").textContent = `${d.source_name}  →  ${d.target_name}`;
+  const url = "/api/preview-file?path=" + encodeURIComponent(d.source_path);
+  const body = document.getElementById("fileModalBody");
+  if (d.is_image) {
+    body.innerHTML = `<img src="${url}" style="max-width:100%; max-height:76vh; object-fit:contain;" />`;
+  } else {
+    body.innerHTML = `<iframe src="${url}" style="width:100%; height:76vh; border:none; background:#fff;"></iframe>`;
+  }
+  document.getElementById("fileModal").classList.add("open");
+}
+
+function closeModal(id) {
+  document.getElementById(id).classList.remove("open");
+}
+
+async function generateAll() {
+  const btn = document.getElementById("btnGenerate");
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span> 正在生成文件、Excel 与打印 PDF...';
+  try {
+    const payload = {
+      source_dir: STATE.sourceDir,
+      docs: STATE.docs,
+      trip_rows: STATE.tripRows,
+      header: collectHeader(),
+      settings: collectSettings(),
+    };
+    const res = await fetch("/api/generate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) {
+      const err = await res.json();
+      throw new Error(err.detail || "生成失败");
+    }
+    const data = await res.json();
+    STATE.lastOutputDir = data.output_dir;
+
+    let html = `
+      <div style="background:var(--emerald-soft); border:1px solid #a7f3d0; padding:12px 14px; border-radius:10px; margin-bottom:14px;">
+        <div style="font-weight:700; color:var(--emerald); margin-bottom:4px;">已全部生成到新子文件夹（原文件夹完全未改动）：</div>
+        <code style="word-break:break-all; font-size:12.5px;">${esc(data.output_dir)}</code>
+      </div>
+      <ul style="padding-left:18px; line-height:1.8; margin:0 0 12px 0;">
+        <li><strong>重命名票据文件：</strong>${data.renamed_count} 个 PDF（图片已自动转 PDF）</li>
+        ${data.excel_path ? `<li><strong>差旅报销单 Excel：</strong><code>${esc(data.excel_path.split("\\").pop())}</code>（总计 <strong>¥${data.grand_total.toFixed(2)}</strong> / ${esc(data.grand_total_cn)}）</li>` : ""}
+        ${data.excel_pdf_path ? `<li><strong>报销单打印版 PDF：</strong><code>差旅报销单.pdf</code></li>` : ""}
+        ${data.total_pdf_path ? `<li><strong>全部票据总打印 PDF：</strong><code>${esc(data.total_pdf_path.split("\\").pop())}</code>（共 <strong>${data.total_pdf_pages}</strong> 页 A4）</li>` : ""}
+        ${data.deductible_pdf_path ? `<li><strong>抵扣联打印 PDF：</strong><code>多打一份\\多打一份.pdf</code>（含 ${data.deductible_count} 张抵扣票，共 <strong>${data.deductible_pdf_pages}</strong> 页 A4）</li>` : ""}
+      </ul>
+    `;
+    if (data.warnings && data.warnings.length > 0) {
+      html += `<div class="warn-box" style="margin-bottom:0;"><strong>提示：</strong><ul class="warn-list">${data.warnings.map(w => `<li>${esc(w)}</li>`).join("")}</ul></div>`;
+    }
+    document.getElementById("resultModalBody").innerHTML = html;
+    document.getElementById("resultModal").classList.add("open");
+  } catch (e) {
+    alert("生成出错：" + e.message);
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = "✨ 一键生成整理结果";
+  }
+}
+
+async function openOutputFolder() {
+  if (!STATE.lastOutputDir) return;
+  await fetch("/api/open-folder", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ path: STATE.lastOutputDir }),
+  });
+}
+
+function updateAiButtonBadge() {
+  const btn = document.getElementById("btnAiCheck");
+  if (!btn) return;
+  if (!STATE.audit) {
+    btn.innerHTML = "🧠 AI 智能查漏体检";
+    return;
+  }
+  const c = STATE.audit.counts || {};
+  if (c.error > 0) {
+    btn.innerHTML = `🧠 AI 查漏体检（${c.error} 项遗漏）`;
+  } else if (c.warn > 0) {
+    btn.innerHTML = `🧠 AI 查漏体检（0 遗漏 · ${c.warn} 待确认）`;
+  } else {
+    btn.innerHTML = `🧠 AI 查漏体检（✓ 全部通过）`;
+  }
+}
+
+async function runAiAudit(openModal) {
+  const btn = document.getElementById("btnAiCheck");
+  const prevHtml = btn.innerHTML;
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span> 正在深度体检...';
+  try {
+    const homeCity = document.getElementById("auditHomeCity")?.value?.trim() || "";
+    const res = await fetch("/api/audit", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        docs: STATE.docs,
+        trip_rows: STATE.tripRows,
+        header: collectHeader(),
+        home_city: homeCity,
+      }),
+    });
+    if (!res.ok) throw new Error("体检接口调用失败");
+    const report = await res.json();
+    STATE.audit = report;
+    renderAuditModal(report);
+    updateAiButtonBadge();
+    if (openModal) {
+      document.getElementById("auditModal").classList.add("open");
+    }
+  } catch (e) {
+    alert("AI 查漏体检失败：" + e.message);
+    btn.innerHTML = prevHtml;
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function renderAuditModal(report) {
+  const c = report.counts || {};
+  const levelLabel = { error: "遗漏/异常", warn: "建议核对", info: "提示", pass: "通过" };
+  const catBadge = {
+    error: '<span class="badge b-rose">发现遗漏</span>',
+    warn: '<span class="badge b-amber">建议核对</span>',
+    info: '<span class="badge b-blue">有提示</span>',
+    pass: '<span class="badge b-green">全部通过</span>',
+  };
+
+  let html = `
+    <div class="audit-hero ${report.status}">
+      <div style="display:flex; align-items:center; gap:14px;">
+        <div class="score-ring">
+          <span>${report.score}</span>
+          <span style="font-size:10px; font-weight:600; opacity:0.8;">健康分</span>
+        </div>
+        <div>
+          <div style="font-size:15px; font-weight:800; margin-bottom:4px;">${esc(report.summary_text)}</div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <span class="badge b-rose">🔴 遗漏/异常 ${c.error || 0}</span>
+            <span class="badge b-amber">🟡 建议核对 ${c.warn || 0}</span>
+            <span class="badge b-blue">🔵 提示 ${c.info || 0}</span>
+            <span class="badge b-green">🟢 通过 ${c.pass || 0}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+
+  for (const cat of (report.categories || [])) {
+    html += `
+      <div class="audit-cat">
+        <div class="audit-cat-head">
+          <span>${esc(cat.icon)} ${esc(cat.name)}</span>
+          ${catBadge[cat.status] || ""}
+        </div>
+        <div>
+          ${(cat.items || []).map(it => `
+            <div class="audit-item">
+              <span class="audit-dot ${it.level}">${levelLabel[it.level] || it.level}</span>
+              <div style="flex:1;">
+                <div class="audit-item-title">${esc(it.title)}</div>
+                <div class="audit-item-detail">${esc(it.detail)}</div>
+                ${it.suggestion ? `<div class="audit-item-sug">💡 建议：${esc(it.suggestion)}</div>` : ""}
+              </div>
+            </div>
+          `).join("")}
+        </div>
+      </div>
+    `;
+  }
+  document.getElementById("auditModalBody").innerHTML = html;
+}
+</script>
+</body>
+</html>

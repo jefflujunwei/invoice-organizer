@@ -1,0 +1,15 @@
+[project]
+name = "invoice-organizer"
+version = "1.0.0"
+description = "本地差旅报销票据自动整理、AI 智能查漏体检、Excel 报销单生成与 2 合 1 缩放打印 PDF 工具"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "pymupdf>=1.24.0",
+    "openpyxl>=3.1.2",
+    "pillow>=10.0.0",
+    "rapidocr-onnxruntime>=1.3.0",
+    "fastapi>=0.115.0",
+    "uvicorn>=0.30.0",
+    "python-multipart>=0.0.9",
+]

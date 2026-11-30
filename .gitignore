@@ -1,0 +1,22 @@
+# Virtual environments & caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# Personal / local configuration (never commit real company/personal defaults)
+config.local.json
+.env
+.env.*
+
+# Generated outputs & OS clutter
+已整理/
+多打一份/
+test_output*/
+*.log
+.DS_Store
+Thumbs.db
+desktop.ini
+~$*.xlsx
