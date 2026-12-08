@@ -10,7 +10,6 @@ if hasattr(sys.stdout, "reconfigure"):
 
 import openpyxl
 import pymupdf
-from fastapi import HTTPException
 
 from app.auditor import run_ai_audit
 from app.drafts import delete_draft, list_drafts, load_draft, save_draft
@@ -188,17 +187,11 @@ def test_missing_pair_gate_and_draft_stash():
         header = HeaderConfig(title="差旅费报销单", department="测试部", person_name="张三", reason="出差", excel_filename="test.xlsx")
         settings = PrintSettings(export_excel_pdf=False, excel_pdf_orientation="portrait")
 
-        # Hard backend gate: generate_all MUST reject when paired items are missing
-        blocked = False
-        try:
-            generate_all(GenerateRequest(source_dir=src_dir, docs=docs, trip_rows=rows, header=header, settings=settings))
-        except HTTPException as exc:
-            blocked = True
-            assert exc.status_code == 400
-            assert isinstance(exc.detail, dict) and exc.detail["code"] == "MISSING_REQUIRED_PAIRS"
-            assert len(exc.detail["missing_requirements"]) == 3
-        assert blocked, "generate_all should block when required pairs are missing"
-        assert not os.path.exists(os.path.join(src_dir, "已整理"))
+        # Non-blocking reminder: generate_all succeeds even with missing pairs, emitting explicit reminders in warnings
+        res_partial = generate_all(GenerateRequest(source_dir=src_dir, docs=docs, trip_rows=rows, header=header, settings=settings))
+        assert os.path.isfile(res_partial.excel_path)
+        assert any("缺失配对提醒" in w and "餐饮缺支付截图" in w for w in res_partial.warnings)
+        assert any("网约车缺行程单" in w for w in res_partial.warnings)
 
         # Save draft locally (must NOT touch src_dir!)
         before_src_files = sorted(os.listdir(src_dir))

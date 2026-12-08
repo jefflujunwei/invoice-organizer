@@ -491,12 +491,12 @@
     <!-- Draft / Incremental Sync Banner -->
     <div class="sync-banner" id="draftSyncBanner" style="display:none;"></div>
 
-    <!-- Hard Missing-Pair Gate Banner -->
+    <!-- Missing-Pair Reminder Banner -->
     <div class="missing-gate-box" id="missingGateBox" style="display:none;">
       <div class="missing-gate-head">
         <div>
-          <div class="missing-gate-title" id="missingGateTitle">🚫 发现缺失配对材料，请补充后再进行下一步生成</div>
-          <div class="missing-gate-sub">按差旅报销规范，餐饮发票需配齐支付记录截图、网约车发票需配齐行程单。请补充下方缺失内容；若暂缺材料，可先点击「暂存进度」保留全部编辑，稍后恢复继续。</div>
+          <div class="missing-gate-title" id="missingGateTitle">⚠️ 发现缺失配对材料 — 建议补充，也可先暂存或直接继续生成</div>
+          <div class="missing-gate-sub">按差旅报销规范，餐饮发票建议配齐支付记录截图、网约车发票建议配齐行程单。您可以现在补充下方缺失内容、先「暂存进度」稍后处理，或直接点击底部按钮继续生成。</div>
         </div>
       </div>
       <div class="missing-gate-list" id="missingGateList"></div>
@@ -805,21 +805,24 @@
   </div>
 </div>
 
-<!-- Missing-Pair Block Modal -->
+<!-- Missing-Pair Confirm Modal -->
 <div class="modal-backdrop" id="missingBlockModal" onclick="if(event.target===this) closeModal('missingBlockModal')">
   <div class="modal" style="max-width:680px;">
-    <div class="modal-head" style="background:#fef2f2; color:#991b1b;">
-      <span>🚫 缺少必配材料，补充完才能进行下一步生成</span>
+    <div class="modal-head" style="background:#fffbeb; color:#92400e;">
+      <span>⚠️ 缺失配对提醒 — 确认直接继续生成吗？</span>
       <button class="btn btn-sm" onclick="closeModal('missingBlockModal')">✕ 关闭</button>
     </div>
     <div class="modal-body" id="missingBlockModalBody"></div>
     <div class="modal-foot" style="justify-content:space-between; flex-wrap:wrap;">
       <div style="display:flex; gap:8px; flex-wrap:wrap;">
         <button class="btn btn-sm" onclick="closeModal('missingBlockModal'); openSourceFolder();">📂 打开原文件夹</button>
-        <button class="btn btn-sm btn-primary" onclick="closeModal('missingBlockModal'); pickAndSupplementFiles();">📎 选择补充文件</button>
-        <button class="btn btn-sm btn-draft" onclick="closeModal('missingBlockModal'); openSaveDraftModal();">💾 暂不补充，先暂存进度</button>
+        <button class="btn btn-sm" onclick="closeModal('missingBlockModal'); pickAndSupplementFiles();">📎 选择补充文件</button>
+        <button class="btn btn-sm btn-draft" onclick="closeModal('missingBlockModal'); openSaveDraftModal();">💾 先暂存进度</button>
       </div>
-      <button class="btn" onclick="closeModal('missingBlockModal')">返回核对</button>
+      <div style="display:flex; gap:8px;">
+        <button class="btn" onclick="closeModal('missingBlockModal')">返回核对</button>
+        <button class="btn btn-success" onclick="closeModal('missingBlockModal'); generateAll(true);">✅ 忽略提醒，继续生成</button>
+      </div>
     </div>
   </div>
 </div>
@@ -1619,7 +1622,7 @@ function renderMissingGate() {
     tabBadge.style.display = "inline-block";
   }
   document.getElementById("missingGateTitle").textContent =
-    `🚫 发现 ${missing.length} 项票据缺少配对材料 — 请补充完整后才能进行下一步生成`;
+    `⚠️ 发现 ${missing.length} 项票据缺少配对材料 — 建议补充，也可暂存或直接继续生成`;
 
   listEl.innerHTML = missing.map((m, i) => {
     const docIdx = STATE.docs.findIndex(d => d.id === m.doc_id);
@@ -1656,16 +1659,14 @@ function updateGenerateGateUI() {
   const hint = document.getElementById("bottomGateHint");
   const missing = STATE.missingRequirements || [];
   if (!btn) return;
+  btn.classList.remove("btn-locked");
+  btn.classList.add("btn-success");
   if (missing.length > 0) {
-    btn.classList.remove("btn-success");
-    btn.classList.add("btn-locked");
-    btn.innerHTML = `🔒 补齐 ${missing.length} 项缺失材料后生成`;
+    btn.innerHTML = `✨ 一键生成整理结果（缺 ${missing.length} 项提醒）`;
     if (hint) {
-      hint.innerHTML = `<span class="badge b-rose">尚缺 ${missing.length} 项配对材料 · 可先暂存进度</span>`;
+      hint.innerHTML = `<span class="badge b-amber">⚠️ 尚缺 ${missing.length} 项配对材料（可继续生成或先暂存）</span>`;
     }
   } else {
-    btn.classList.remove("btn-locked");
-    btn.classList.add("btn-success");
     btn.innerHTML = "✨ 一键生成整理结果";
     if (hint) {
       hint.innerHTML = STATE.draftId
@@ -1841,8 +1842,8 @@ function openMissingBlockModal() {
   const missing = STATE.missingRequirements || [];
   const body = document.getElementById("missingBlockModalBody");
   body.innerHTML = `
-    <div style="margin-bottom:12px; font-size:13px; color:#7f1d1d;">
-      以下 <strong>${missing.length}</strong> 项票据缺少必需的配对文件，补充完整后即可解锁生成；如果暂时没有这些文件，请点击下方<strong>「暂不补充，先暂存进度」</strong>保存当前全部编辑，等拿到截图/发票后再恢复继续。
+    <div style="margin-bottom:12px; font-size:13px; color:#92400e;">
+      以下 <strong>${missing.length}</strong> 项票据目前缺少配对文件。您可以直接点击右侧<strong>「忽略提醒，继续生成」</strong>照常导出；也可以先补充文件或<strong>「先暂存进度」</strong>待补齐后再导出。
     </div>
     <div class="missing-gate-list" style="margin-bottom:0;">
       ${missing.map((m, i) => `
@@ -2083,15 +2084,8 @@ async function deleteDraftById(draftId, silent = false) {
   }
 }
 
-async function generateAll() {
-  if (STATE.missingRequirements && STATE.missingRequirements.length > 0) {
-    const gate = document.getElementById("missingGateBox");
-    if (gate) {
-      gate.scrollIntoView({ behavior: "smooth", block: "center" });
-      gate.classList.remove("pulse");
-      void gate.offsetWidth;
-      gate.classList.add("pulse");
-    }
+async function generateAll(forceProceed = false) {
+  if (!forceProceed && STATE.missingRequirements && STATE.missingRequirements.length > 0) {
     openMissingBlockModal();
     return;
   }
@@ -2114,13 +2108,6 @@ async function generateAll() {
     });
     if (!res.ok) {
       const err = await res.json();
-      if (err.detail && typeof err.detail === "object" && err.detail.code === "MISSING_REQUIRED_PAIRS") {
-        STATE.missingRequirements = err.detail.missing_requirements || [];
-        renderMissingGate();
-        updateGenerateGateUI();
-        openMissingBlockModal();
-        return;
-      }
       const msg = (err.detail && typeof err.detail === "object") ? (err.detail.message || JSON.stringify(err.detail)) : (err.detail || "生成失败");
       throw new Error(msg);
     }

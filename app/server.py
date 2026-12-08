@@ -470,17 +470,8 @@ def generate_all(req: GenerateRequest):
     if not os.path.isdir(src):
         raise HTTPException(status_code=400, detail=f"源文件夹不存在: {src}")
 
-    # Hard gate: block generation when required paired materials (e.g. dining payment screenshot, ride itinerary) are missing
+    # Non-blocking reminder: allow generation to proceed, and include explicit missing-pair reminders in warnings
     missing_reqs, _ = compute_missing_on_copy(req.docs, dining_date_mode=req.settings.dining_date_mode)
-    if missing_reqs:
-        raise HTTPException(
-            status_code=400,
-            detail={
-                "code": "MISSING_REQUIRED_PAIRS",
-                "message": f"还有 {len(missing_reqs)} 项票据缺少配对材料，请补充完整后再生成，或先点击「暂存进度」留待后续补齐。",
-                "missing_requirements": [m.model_dump() for m in missing_reqs],
-            },
-        )
 
     sub = sanitize_filename(req.settings.output_subfolder or "已整理")
     if not sub or sub in (".", ".."):
@@ -493,6 +484,9 @@ def generate_all(req: GenerateRequest):
 
     os.makedirs(output_dir, exist_ok=True)
     warnings: List[str] = []
+    if missing_reqs:
+        for m in missing_reqs:
+            warnings.append(f"【缺失配对提醒】{m.category_label}（{m.source_name}）：{m.missing_what}")
 
     included_docs = [d for d in req.docs if d.included]
     # Re-verify collision-free target names while respecting user's edits
