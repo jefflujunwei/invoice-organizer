@@ -40,6 +40,7 @@ def build_reimbursement_excel(
     attachment_count: int,
     out_xlsx_path: str,
     template_path: str = TEMPLATE_PATH,
+    orientation: str = "portrait",
 ) -> Tuple[float, str]:
     """Generate reimbursement Excel strictly preserving the reference template's formatting,
     dynamic row count, formulas, and automatic Chinese uppercase grand total."""
@@ -179,25 +180,38 @@ def build_reimbursement_excel(
         if cur_w < min_w:
             ws.column_dimensions[col_letter].width = min_w
 
-    # Clean A4 landscape print setup (fit all columns onto 1 page wide)
-    ws.page_setup.orientation = ws.ORIENTATION_LANDSCAPE
+    # Clean A4 print setup (default portrait; fit all columns onto 1 page wide)
+    is_landscape = (orientation or "portrait").lower() == "landscape"
+    ws.page_setup.orientation = ws.ORIENTATION_LANDSCAPE if is_landscape else ws.ORIENTATION_PORTRAIT
     ws.page_setup.paperSize = ws.PAPERSIZE_A4
     ws.sheet_properties.pageSetUpPr.fitToPage = True
     ws.page_setup.fitToWidth = 1
-    ws.page_setup.fitToHeight = 1 if len(rows_to_write) <= 30 else 0
-    ws.page_margins.left = 0.35
-    ws.page_margins.right = 0.35
-    ws.page_margins.top = 0.45
-    ws.page_margins.bottom = 0.45
+    ws.page_setup.fitToHeight = 1 if len(rows_to_write) <= (30 if is_landscape else 45) else 0
+    if is_landscape:
+        ws.page_margins.left = 0.35
+        ws.page_margins.right = 0.35
+        ws.page_margins.top = 0.45
+        ws.page_margins.bottom = 0.45
+    else:
+        ws.page_margins.left = 0.25
+        ws.page_margins.right = 0.25
+        ws.page_margins.top = 0.35
+        ws.page_margins.bottom = 0.35
+        ws.page_margins.header = 0.2
+        ws.page_margins.footer = 0.2
+    ws.print_options.horizontalCentered = True
 
     wb.save(out_xlsx_path)
     return grand_total, grand_total_cn
 
 
-def export_excel_to_pdf(xlsx_path: str, pdf_path: str) -> Tuple[bool, str]:
+def export_excel_to_pdf(xlsx_path: str, pdf_path: str, orientation: str = "portrait") -> Tuple[bool, str]:
     """Export an Excel workbook to PDF via local Microsoft Excel COM automation."""
     abs_xlsx = os.path.abspath(xlsx_path).replace("'", "''")
     abs_pdf = os.path.abspath(pdf_path).replace("'", "''")
+    is_landscape = (orientation or "portrait").lower() == "landscape"
+    xl_orientation = 2 if is_landscape else 1  # xlLandscape=2, xlPortrait=1
+    max_single_page_rows = 38 if is_landscape else 55
 
     ps_script = f"""
 $ErrorActionPreference = 'Stop'
@@ -208,6 +222,18 @@ try {{
     $excel.Visible = $false
     $excel.DisplayAlerts = $false
     $wb = $excel.Workbooks.Open('{abs_xlsx}')
+    foreach ($ws in $wb.Worksheets) {{
+        $ws.PageSetup.Orientation = {xl_orientation}
+        $ws.PageSetup.PaperSize = 9
+        $ws.PageSetup.Zoom = $false
+        $ws.PageSetup.FitToPagesWide = 1
+        if ($ws.UsedRange.Rows.Count -le {max_single_page_rows}) {{
+            $ws.PageSetup.FitToPagesTall = 1
+        }} else {{
+            $ws.PageSetup.FitToPagesTall = $false
+        }}
+        $ws.PageSetup.CenterHorizontally = $true
+    }}
     $wb.ExportAsFixedFormat(0, '{abs_pdf}')
     Write-Output 'PDF_EXPORT_OK'
 }} finally {{

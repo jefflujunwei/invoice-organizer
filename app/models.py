@@ -93,6 +93,7 @@ class PrintSettings(BaseModel):
     deductible_2up: bool = True
     deductible_keep_singles: bool = False
     export_excel_pdf: bool = True
+    excel_pdf_orientation: str = "portrait"  # portrait / landscape
     generate_renamed_files: bool = True
     generate_excel: bool = True
     generate_total_pdf: bool = True
@@ -126,6 +127,19 @@ class AuditReport(BaseModel):
     categories: List[AuditCategory] = Field(default_factory=list)
 
 
+class MissingRequirement(BaseModel):
+    doc_id: str
+    doc_type: str
+    source_name: str
+    date: str = ""
+    amount: float = 0.0
+    merchant: str = ""
+    category_label: str
+    missing_what: str
+    action_hint: str = ""
+    candidate_hint: str = ""
+
+
 class ScanResponse(BaseModel):
     source_dir: str
     docs: List[ParsedDoc]
@@ -134,6 +148,51 @@ class ScanResponse(BaseModel):
     warnings: List[str]
     summary: dict
     audit: Optional[AuditReport] = None
+    missing_requirements: List[MissingRequirement] = Field(default_factory=list)
+
+
+class DraftSummary(BaseModel):
+    draft_id: str
+    name: str
+    source_dir: str
+    saved_at: str
+    note: str = ""
+    included_count: int = 0
+    total_files: int = 0
+    grand_total: float = 0.0
+    missing_count: int = 0
+    missing_briefs: List[str] = Field(default_factory=list)
+    source_dir_exists: bool = True
+
+
+class DraftPayload(BaseModel):
+    draft_id: Optional[str] = None
+    name: str = ""
+    note: str = ""
+    source_dir: str
+    docs: List[ParsedDoc]
+    trip_rows: List[TripRow]
+    header: HeaderConfig
+    settings: PrintSettings
+    home_city: str = ""
+
+
+class DraftRecord(BaseModel):
+    draft_id: str
+    name: str
+    note: str = ""
+    saved_at: str
+    source_dir: str
+    docs: List[ParsedDoc]
+    trip_rows: List[TripRow]
+    header: HeaderConfig
+    settings: PrintSettings
+    home_city: str = ""
+    missing_requirements: List[MissingRequirement] = Field(default_factory=list)
+    warnings: List[str] = Field(default_factory=list)
+    audit: Optional[AuditReport] = None
+    new_files_in_source_dir: List[str] = Field(default_factory=list)
+    missing_source_files: List[str] = Field(default_factory=list)
 
 
 class AuditRequest(BaseModel):

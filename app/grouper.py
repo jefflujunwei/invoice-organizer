@@ -8,7 +8,7 @@ from decimal import Decimal
 from typing import Dict, List, Optional, Tuple
 
 from .config import load_local_config
-from .models import HeaderConfig, ParsedDoc, TripRow
+from .models import HeaderConfig, MissingRequirement, ParsedDoc, TripRow
 from .utils import fmt_amount, round2, sanitize_filename, to_mmdd
 
 
@@ -186,6 +186,7 @@ def pair_documents(docs: List[ParsedDoc], dining_date_mode: str = "payment") -> 
             if not best_pay.city and inv.city:
                 best_pay.city = inv.city
             inv.warnings = [w for w in inv.warnings if "支付截图" not in w]
+            best_pay.warnings = [w for w in best_pay.warnings if "餐饮发票" not in w]
 
     # Pass B: 1-to-N split-payment matching (e.g., voucher ¥285 + WeChat Pay ¥208 == ¥493!)
     for inv in din_invs:
@@ -258,7 +259,7 @@ def pair_documents(docs: List[ParsedDoc], dining_date_mode: str = "payment") -> 
                 if not p.city and inv.city:
                     p.city = inv.city
                 p.notes = f"拼单支付(¥{fmt_amount(p.amount)}/{fmt_amount(inv.amount)}){date_diff_str}"
-                p.warnings = [w for w in p.warnings if "日期" not in w and "支付" not in w]
+                p.warnings = [w for w in p.warnings if "日期" not in w and "支付" not in w and "餐饮发票" not in w]
 
             if pay_date and inv_date and pay_date != inv_date:
                 warnings.append(
@@ -276,6 +277,7 @@ def pair_documents(docs: List[ParsedDoc], dining_date_mode: str = "payment") -> 
     for pay in din_pays:
         if pay.id not in used_pays:
             pay.pair_status = "missing_partner"
+            pay.warnings = [w for w in pay.warnings if "餐饮发票" not in w] + ["未匹配到对应餐饮发票"]
             warnings.append(f"支付截图 [{pay.source_name}] ({pay.date or '无日期'} ¥{fmt_amount(pay.amount)}) 未匹配到餐饮发票")
 
     # 3. Pair optional hotel_folio <-> hotel_invoice & match hotel_order_ref stay dates
@@ -294,8 +296,15 @@ def pair_documents(docs: List[ParsedDoc], dining_date_mode: str = "payment") -> 
                     inv.mmdd = to_mmdd(fol.date)
                 if not fol.city and inv.city:
                     fol.city = inv.city
+                fol.warnings = [w for w in fol.warnings if "住宿发票" not in w]
                 used_folios.add(fol.id)
                 break
+
+    for fol in hot_folios:
+        if fol.id not in used_folios:
+            fol.pair_status = "missing_partner"
+            fol.warnings = [w for w in fol.warnings if "住宿发票" not in w] + ["未匹配到对应住宿发票"]
+            warnings.append(f"住宿水单 [{fol.source_name}] ({fol.date or '无日期'} ¥{fmt_amount(fol.amount)}) 未匹配到住宿发票")
 
     # Match actual check-in/check-out stays from any hotel_order_ref screenshots in the folder
     raw_stays: List[dict] = []
@@ -700,6 +709,182 @@ def build_trip_rows(docs: List[ParsedDoc]) -> Tuple[List[TripRow], List[str]]:
         final_rows.append(row)
 
     return final_rows, warnings
+
+
+def collect_missing_requirements(docs: List[ParsedDoc]) -> List[MissingRequirement]:
+    """Collect explicit, actionable missing-pair items that must be supplemented before generation."""
+    active = [d for d in docs if d.included]
+    unpaired_din_invs = [d for d in active if d.doc_type == "dining_invoice" and d.pair_status == "missing_partner"]
+    unpaired_din_pays = [d for d in active if d.doc_type == "dining_payment" and d.pair_status == "missing_partner"]
+
+    items: List[MissingRequirement] = []
+
+    for d in active:
+        if d.pair_status != "missing_partner":
+            continue
+
+        amt_str = fmt_amount(d.amount) if d.amount else "未知"
+        date_str = d.date or d.invoice_date or ""
+
+        if d.doc_type == "dining_invoice":
+            cand_hint = ""
+            inv_dt = _parse_iso(d.invoice_date or d.date)
+            likely_pays = []
+            for p in unpaired_din_pays:
+                if not (0 < p.amount < d.amount):
+                    continue
+                m_score = _merchant_overlap_score(d, p)
+                p_dt = _parse_iso(p.date)
+                close_date = bool(inv_dt and p_dt and abs((inv_dt - p_dt).days) <= 7)
+                if m_score > 0 or close_date:
+                    likely_pays.append((m_score, p))
+            likely_pays.sort(key=lambda x: (-x[0], -x[1].amount))
+            if likely_pays:
+                picked = []
+                acc = Decimal("0")
+                for _, p in likely_pays:
+                    if float(acc + Decimal(str(p.amount))) < d.amount - 0.005:
+                        picked.append(p)
+                        acc += Decimal(str(p.amount))
+                if picked:
+                    diff = round2(d.amount - float(acc))
+                    names = "、".join(f"{p.source_name}(¥{fmt_amount(p.amount)})" for p in picked)
+                    cand_hint = f"已检测到可能同笔的支付截图：{names}；若为拼单支付，还缺少约 ¥{fmt_amount(diff)} 的代金券/补差支付截图。"
+
+            items.append(MissingRequirement(
+                doc_id=d.id,
+                doc_type=d.doc_type,
+                source_name=d.source_name,
+                date=date_str,
+                amount=d.amount,
+                merchant=d.merchant or "",
+                category_label="餐饮缺支付截图",
+                missing_what=f"缺少金额 ¥{amt_str} 的餐饮支付记录截图（微信/支付宝/银行付款截图；如为拼单，需补齐合计 ¥{amt_str} 的全部截图）",
+                action_hint="请放入原文件夹后点「扫描新增文件」，或直接「选择补充文件」；暂不报销可点「暂不报销此项」或「暂存进度」。",
+                candidate_hint=cand_hint,
+            ))
+
+        elif d.doc_type == "dining_payment":
+            cand_hint = ""
+            p_dt = _parse_iso(d.date)
+            best_inv = None
+            best_score = -1
+            for inv in unpaired_din_invs:
+                if inv.amount <= d.amount:
+                    continue
+                m_score = _merchant_overlap_score(inv, d)
+                inv_dt = _parse_iso(inv.invoice_date or inv.date)
+                close_date = bool(inv_dt and p_dt and abs((inv_dt - p_dt).days) <= 7)
+                if m_score > 0 or close_date:
+                    score = m_score * 5 + (10 if close_date else 0)
+                    if score > best_score:
+                        best_score = score
+                        best_inv = inv
+            if best_inv is not None:
+                diff = round2(best_inv.amount - d.amount)
+                cand_hint = f"可能属于餐饮发票「{best_inv.merchant or best_inv.source_name}」(¥{fmt_amount(best_inv.amount)}) 的拼单支付之一，当前还差约 ¥{fmt_amount(diff)} 的另一张支付/代金券截图。"
+
+            items.append(MissingRequirement(
+                doc_id=d.id,
+                doc_type=d.doc_type,
+                source_name=d.source_name,
+                date=date_str,
+                amount=d.amount,
+                merchant=d.merchant or "",
+                category_label="支付截图缺餐饮发票",
+                missing_what=f"缺少对应金额 ¥{amt_str} 的餐饮电子发票（如为拼单支付，可能还缺少同笔其余支付截图或餐饮发票）",
+                action_hint="请补充对应餐饮发票（或拼单的其余支付截图）；若误放或无需报销，可点「暂不报销此项」。",
+                candidate_hint=cand_hint,
+            ))
+
+        elif d.doc_type == "ride_invoice":
+            items.append(MissingRequirement(
+                doc_id=d.id,
+                doc_type=d.doc_type,
+                source_name=d.source_name,
+                date=date_str,
+                amount=d.amount,
+                merchant=d.merchant or "",
+                category_label="网约车缺行程单",
+                missing_what=f"缺少金额 ¥{amt_str} 的网约车电子行程报销单（滴滴/高德行程单 PDF）",
+                action_hint="请在打车 App 下载对应订单的电子行程单并补充进来，核验配对后即可生成。",
+            ))
+
+        elif d.doc_type == "ride_itinerary":
+            items.append(MissingRequirement(
+                doc_id=d.id,
+                doc_type=d.doc_type,
+                source_name=d.source_name,
+                date=date_str,
+                amount=d.amount,
+                merchant=d.merchant or "",
+                category_label="网约车缺电子发票",
+                missing_what=f"缺少 {date_str or '对应日期'} 金额 ¥{amt_str} 的网约车电子发票 PDF",
+                action_hint="请补充对应订单的网约车电子发票 PDF；若暂未开票，可先「暂存进度」留待后续补齐。",
+            ))
+
+        elif d.doc_type == "hotel_folio":
+            items.append(MissingRequirement(
+                doc_id=d.id,
+                doc_type=d.doc_type,
+                source_name=d.source_name,
+                date=date_str,
+                amount=d.amount,
+                merchant=d.merchant or "",
+                category_label="住宿水单缺住宿发票",
+                missing_what=f"缺少金额 ¥{amt_str} 的酒店住宿电子发票",
+                action_hint="请补充对应的酒店住宿电子发票；若水单无需单独提交，可点「暂不报销此项」。",
+            ))
+
+    return items
+
+
+def merge_trip_rows_preserving_edits(old_rows: List[TripRow], new_rows: List[TripRow]) -> List[TripRow]:
+    """Rebuild trip rows after supplementing files while preserving user's manual rows & custom remarks."""
+    if not old_rows:
+        return new_rows
+
+    old_by_id = {r.id: r for r in old_rows}
+    old_by_key = {}
+    for r in old_rows:
+        key = (r.dep_month, r.dep_day, r.dep_place or "", r.arr_place or "")
+        if key not in old_by_key:
+            old_by_key[key] = r
+
+    merged: List[TripRow] = []
+    for nr in new_rows:
+        prev = old_by_id.get(nr.id)
+        if prev is None:
+            key = (nr.dep_month, nr.dep_day, nr.dep_place or "", nr.arr_place or "")
+            prev = old_by_key.get(key)
+        if prev is not None:
+            if prev.project_name and not nr.project_name:
+                nr.project_name = prev.project_name
+            if prev.other_amount and not nr.other_amount:
+                nr.other_item = prev.other_item
+                nr.other_amount = prev.other_amount
+            if prev.remark:
+                if set(prev.doc_ids) == set(nr.doc_ids):
+                    nr.remark = prev.remark
+                elif nr.remark:
+                    old_parts = [p.strip() for p in prev.remark.split("；") if p.strip()]
+                    new_parts = [p.strip() for p in nr.remark.split("；") if p.strip()]
+                    combined = list(old_parts)
+                    for part in new_parts:
+                        if part not in combined:
+                            combined.append(part)
+                    nr.remark = "；".join(combined)
+                else:
+                    nr.remark = prev.remark
+        merged.append(nr)
+
+    # Preserve manually added rows
+    existing_ids = {r.id for r in merged}
+    for r in old_rows:
+        if r.id.startswith("row_manual_") and r.id not in existing_ids:
+            merged.append(r)
+
+    return merged
 
 
 def build_default_header(docs: List[ParsedDoc], trip_rows: List[TripRow]) -> HeaderConfig:

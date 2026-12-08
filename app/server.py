@@ -13,16 +13,29 @@ from pydantic import BaseModel
 
 from .auditor import run_ai_audit
 from .config import load_local_config
+from .drafts import (
+    compute_missing_on_copy,
+    delete_draft,
+    list_drafts,
+    list_supported_source_files,
+    load_draft,
+    save_draft,
+)
 from .excel_builder import build_reimbursement_excel, compute_grand_total, export_excel_to_pdf
 from .grouper import (
     assign_target_names_and_sort,
     build_default_header,
     build_trip_rows,
+    collect_missing_requirements,
+    merge_trip_rows_preserving_edits,
     pair_documents,
 )
 from .models import (
     AuditReport,
     AuditRequest,
+    DraftPayload,
+    DraftRecord,
+    DraftSummary,
     GenerateRequest,
     GenerateResponse,
     HeaderConfig,
@@ -31,7 +44,7 @@ from .models import (
     ScanResponse,
     TripRow,
 )
-from .parser import scan_folder_files
+from .parser import SUPPORTED_EXTS, parse_single_file, scan_folder_files
 from .pdf_builder import compose_print_pdf, ensure_pdf_copy, render_2up_preview_png
 from .utils import rmb_uppercase, round2, sanitize_filename
 
@@ -52,6 +65,28 @@ class RecomputeRequest(BaseModel):
     docs: List[ParsedDoc]
     dining_date_mode: str = "payment"
     rebuild_rows: bool = False
+    preserve_edits: bool = False
+    trip_rows: Optional[List[TripRow]] = None
+    header: Optional[HeaderConfig] = None
+    home_city: str = ""
+
+
+class SupplementFilesRequest(BaseModel):
+    file_paths: List[str]
+    docs: List[ParsedDoc]
+    trip_rows: List[TripRow]
+    header: HeaderConfig
+    dining_date_mode: str = "payment"
+    home_city: str = ""
+
+
+class SyncFolderRequest(BaseModel):
+    source_dir: str
+    docs: List[ParsedDoc]
+    trip_rows: List[TripRow]
+    header: HeaderConfig
+    dining_date_mode: str = "payment"
+    home_city: str = ""
 
 
 class Preview2UpRequest(BaseModel):
@@ -142,6 +177,47 @@ if ($res -eq [System.Windows.Forms.DialogResult]::OK) {{
         raise HTTPException(status_code=500, detail=f"打开文件夹选择器失败: {e}")
 
 
+@app.post("/api/pick-files")
+def pick_files(initial_dir: Optional[str] = None):
+    """Open native Windows multi-file picker dialog for supplementing missing receipts (read-only)."""
+    init_escaped = (initial_dir or "").replace("'", "''")
+    ps_script = f"""
+Add-Type -AssemblyName System.Windows.Forms
+$dlg = New-Object System.Windows.Forms.OpenFileDialog
+$dlg.Title = '请选择要补充的发票或支付截图（可多选，不会修改原文件夹）'
+$dlg.Multiselect = $true
+$dlg.Filter = '报销票据与截图 (*.pdf;*.jpg;*.jpeg;*.png;*.bmp;*.webp;*.tif;*.tiff;*.ofd)|*.pdf;*.jpg;*.jpeg;*.png;*.bmp;*.webp;*.tif;*.tiff;*.ofd|所有文件 (*.*)|*.*'
+if ('{init_escaped}' -and (Test-Path -LiteralPath '{init_escaped}')) {{
+    $dlg.InitialDirectory = '{init_escaped}'
+}}
+$owner = New-Object System.Windows.Forms.Form
+$owner.TopMost = $true
+$owner.StartPosition = 'CenterScreen'
+$owner.Opacity = 0
+$owner.ShowInTaskbar = $false
+$res = $dlg.ShowDialog($owner)
+$owner.Dispose()
+if ($res -eq [System.Windows.Forms.DialogResult]::OK) {{
+    [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+    foreach ($fn in $dlg.FileNames) {{
+        Write-Output $fn
+    }}
+}}
+"""
+    try:
+        proc = subprocess.run(
+            ["powershell", "-NoProfile", "-STA", "-Command", ps_script],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            timeout=180,
+        )
+        paths = [line.strip() for line in (proc.stdout or "").splitlines() if line.strip()]
+        return {"paths": paths}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"打开文件选择器失败: {e}")
+
+
 @app.post("/api/open-folder")
 def open_folder(req: FolderPathRequest):
     target = os.path.abspath(req.path)
@@ -185,6 +261,7 @@ def scan_folder(req: ScanRequest):
     all_warnings = pair_warns + group_warns
     summary = _compute_summary(docs, trip_rows)
     audit = run_ai_audit(docs, trip_rows, header)
+    missing_requirements = collect_missing_requirements(docs)
     return ScanResponse(
         source_dir=os.path.abspath(src),
         docs=docs,
@@ -193,6 +270,7 @@ def scan_folder(req: ScanRequest):
         warnings=all_warnings,
         summary=summary,
         audit=audit,
+        missing_requirements=missing_requirements,
     )
 
 
@@ -209,14 +287,156 @@ def recompute(req: RecomputeRequest):
     trip_rows: List[TripRow] = []
     group_warns: List[str] = []
     if req.rebuild_rows:
-        trip_rows, group_warns = build_trip_rows(docs)
+        built_rows, group_warns = build_trip_rows(docs)
+        if req.preserve_edits and req.trip_rows:
+            trip_rows = merge_trip_rows_preserving_edits(req.trip_rows, built_rows)
+        else:
+            trip_rows = built_rows
+    elif req.trip_rows is not None:
+        trip_rows = req.trip_rows
+
     header = build_default_header(docs, trip_rows) if req.rebuild_rows else None
+    missing_requirements = collect_missing_requirements(docs)
+    audit = None
+    if req.header is not None or header is not None:
+        audit = run_ai_audit(docs, trip_rows, req.header or header, home_city=req.home_city)
+
     return {
         "docs": [d.model_dump() for d in docs],
         "trip_rows": [r.model_dump() for r in trip_rows] if req.rebuild_rows else None,
         "header": header.model_dump() if header else None,
         "warnings": pair_warns + group_warns,
+        "missing_requirements": [m.model_dump() for m in missing_requirements],
+        "audit": audit.model_dump() if audit else None,
     }
+
+
+@app.post("/api/supplement-files")
+def supplement_files(req: SupplementFilesRequest):
+    """Parse newly selected supplemental files (without touching source_dir) and merge into current session."""
+    docs = [ParsedDoc(**d.model_dump()) for d in req.docs]
+    known_paths = {os.path.normcase(os.path.abspath(d.source_path)) for d in docs if d.source_path}
+    added_files: List[str] = []
+    skipped_files: List[str] = []
+
+    for raw_p in req.file_paths:
+        p = os.path.abspath(raw_p.strip().strip('"').strip("'"))
+        if not os.path.isfile(p):
+            skipped_files.append(f"{os.path.basename(p)}（文件不存在）")
+            continue
+        ext = os.path.splitext(p)[1].lower()
+        if ext not in SUPPORTED_EXTS:
+            skipped_files.append(f"{os.path.basename(p)}（不支持的格式）")
+            continue
+        norm_p = os.path.normcase(p)
+        if norm_p in known_paths:
+            skipped_files.append(f"{os.path.basename(p)}（已在清单中）")
+            continue
+        parsed = parse_single_file(p)
+        docs.append(parsed)
+        known_paths.add(norm_p)
+        added_files.append(parsed.source_name)
+
+    docs, pair_warns = pair_documents(docs, dining_date_mode=req.dining_date_mode)
+    docs = assign_target_names_and_sort(docs)
+    built_rows, group_warns = build_trip_rows(docs)
+    merged_rows = merge_trip_rows_preserving_edits(req.trip_rows, built_rows)
+    missing_requirements = collect_missing_requirements(docs)
+    audit = run_ai_audit(docs, merged_rows, req.header, home_city=req.home_city)
+
+    return {
+        "docs": [d.model_dump() for d in docs],
+        "trip_rows": [r.model_dump() for r in merged_rows],
+        "warnings": pair_warns + group_warns,
+        "missing_requirements": [m.model_dump() for m in missing_requirements],
+        "audit": audit.model_dump(),
+        "added_files": added_files,
+        "skipped_files": skipped_files,
+        "attachment_count": sum(1 for d in docs if d.included),
+    }
+
+
+@app.post("/api/sync-folder")
+def sync_folder(req: SyncFolderRequest):
+    """Incrementally scan source_dir for newly dropped files and merge while preserving manual edits."""
+    src = os.path.abspath(req.source_dir.strip().strip('"').strip("'"))
+    if not os.path.isdir(src):
+        raise HTTPException(status_code=400, detail=f"源文件夹不存在: {src}")
+
+    src_norm = os.path.normcase(src)
+    docs: List[ParsedDoc] = []
+    removed_files: List[str] = []
+    for d in req.docs:
+        d_copy = ParsedDoc(**d.model_dump())
+        if d_copy.source_path:
+            abs_p = os.path.abspath(d_copy.source_path)
+            in_src = os.path.normcase(os.path.dirname(abs_p)) == src_norm
+            if in_src and not os.path.isfile(abs_p):
+                removed_files.append(d_copy.source_name)
+                continue
+        docs.append(d_copy)
+
+    known_paths = {os.path.normcase(os.path.abspath(d.source_path)) for d in docs if d.source_path}
+    disk_files = list_supported_source_files(src)
+    added_files: List[str] = []
+    for p in disk_files:
+        if os.path.normcase(p) not in known_paths:
+            parsed = parse_single_file(p)
+            docs.append(parsed)
+            known_paths.add(os.path.normcase(p))
+            added_files.append(parsed.source_name)
+
+    docs, pair_warns = pair_documents(docs, dining_date_mode=req.dining_date_mode)
+    docs = assign_target_names_and_sort(docs)
+    built_rows, group_warns = build_trip_rows(docs)
+    merged_rows = merge_trip_rows_preserving_edits(req.trip_rows, built_rows)
+    missing_requirements = collect_missing_requirements(docs)
+    audit = run_ai_audit(docs, merged_rows, req.header, home_city=req.home_city)
+
+    return {
+        "docs": [d.model_dump() for d in docs],
+        "trip_rows": [r.model_dump() for r in merged_rows],
+        "warnings": pair_warns + group_warns,
+        "missing_requirements": [m.model_dump() for m in missing_requirements],
+        "audit": audit.model_dump(),
+        "added_files": added_files,
+        "removed_files": removed_files,
+        "attachment_count": sum(1 for d in docs if d.included),
+    }
+
+
+@app.get("/api/drafts", response_model=List[DraftSummary])
+def api_list_drafts():
+    return list_drafts()
+
+
+@app.post("/api/drafts", response_model=DraftSummary)
+def api_save_draft(payload: DraftPayload):
+    try:
+        return save_draft(payload)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"暂存草稿失败: {e}")
+
+
+@app.get("/api/drafts/{draft_id}", response_model=DraftRecord)
+def api_load_draft(draft_id: str):
+    try:
+        return load_draft(draft_id)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except FileNotFoundError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+
+
+@app.delete("/api/drafts/{draft_id}")
+def api_delete_draft(draft_id: str):
+    try:
+        deleted = delete_draft(draft_id)
+        return {"ok": True, "deleted": deleted}
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
 
 
 @app.post("/api/preview-2up")
@@ -249,6 +469,18 @@ def generate_all(req: GenerateRequest):
     src = os.path.abspath(req.source_dir.strip().strip('"').strip("'"))
     if not os.path.isdir(src):
         raise HTTPException(status_code=400, detail=f"源文件夹不存在: {src}")
+
+    # Hard gate: block generation when required paired materials (e.g. dining payment screenshot, ride itinerary) are missing
+    missing_reqs, _ = compute_missing_on_copy(req.docs, dining_date_mode=req.settings.dining_date_mode)
+    if missing_reqs:
+        raise HTTPException(
+            status_code=400,
+            detail={
+                "code": "MISSING_REQUIRED_PAIRS",
+                "message": f"还有 {len(missing_reqs)} 项票据缺少配对材料，请补充完整后再生成，或先点击「暂存进度」留待后续补齐。",
+                "missing_requirements": [m.model_dump() for m in missing_reqs],
+            },
+        )
 
     sub = sanitize_filename(req.settings.output_subfolder or "已整理")
     if not sub or sub in (".", ".."):
@@ -319,10 +551,15 @@ def generate_all(req: GenerateRequest):
                 header=req.header,
                 attachment_count=att_count,
                 out_xlsx_path=excel_path,
+                orientation=req.settings.excel_pdf_orientation,
             )
             if req.settings.export_excel_pdf:
                 pdf_out = os.path.join(output_dir, "差旅报销单.pdf")
-                ok, err = export_excel_to_pdf(excel_path, pdf_out)
+                ok, err = export_excel_to_pdf(
+                    excel_path,
+                    pdf_out,
+                    orientation=req.settings.excel_pdf_orientation,
+                )
                 if ok:
                     excel_pdf_path = pdf_out
                 else:

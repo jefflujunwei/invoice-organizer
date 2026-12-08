@@ -63,6 +63,86 @@
     border: 1px solid #a7f3d0; padding: 5px 12px; border-radius: 999px;
     font-size: 12px; font-weight: 600;
   }
+  .topbar-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+  /* Missing-Pair Hard Gate Box */
+  .missing-gate-box {
+    background: #fef2f2; border: 1.5px solid #fca5a5; border-radius: 12px;
+    padding: 16px 18px; margin-bottom: 16px;
+    box-shadow: 0 4px 14px rgba(220, 38, 38, 0.08);
+  }
+  .missing-gate-box.pulse { animation: gatePulse 0.9s ease 2; }
+  @keyframes gatePulse {
+    0%, 100% { box-shadow: 0 4px 14px rgba(220, 38, 38, 0.08); }
+    50% { box-shadow: 0 0 0 6px rgba(220, 38, 38, 0.22); }
+  }
+  .missing-gate-head {
+    display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
+    flex-wrap: wrap; margin-bottom: 12px;
+  }
+  .missing-gate-title { font-size: 15px; font-weight: 800; color: #991b1b; }
+  .missing-gate-sub { font-size: 12.5px; color: #7f1d1d; margin-top: 3px; }
+  .missing-gate-list { display: flex; flex-direction: column; gap: 9px; margin-bottom: 13px; }
+  .missing-item {
+    background: #fff; border: 1px solid #fecaca; border-radius: 10px;
+    padding: 11px 14px; display: flex; align-items: flex-start; justify-content: space-between;
+    gap: 14px; flex-wrap: wrap;
+  }
+  .missing-item-main { flex: 1; min-width: 260px; }
+  .missing-item-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 4px; }
+  .missing-item-src { font-weight: 700; color: var(--text); font-size: 13px; }
+  .missing-item-what { color: #b91c1c; font-weight: 700; font-size: 13px; margin-top: 3px; }
+  .missing-item-cand {
+    margin-top: 5px; font-size: 12px; color: #92400e;
+    background: #fffbeb; border: 1px solid #fde68a; border-radius: 6px; padding: 4px 8px;
+  }
+  .missing-item-hint { font-size: 11.8px; color: var(--text-muted); margin-top: 4px; }
+  .missing-item-ops { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .missing-gate-actions {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    flex-wrap: wrap; padding-top: 10px; border-top: 1px dashed #fca5a5;
+  }
+  .missing-gate-btns { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+
+  /* Draft & Sync Banners */
+  .sync-banner {
+    background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 10px;
+    padding: 11px 16px; margin-bottom: 14px;
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  }
+  .sync-banner.has-new { background: #ecfdf5; border-color: #6ee7b7; }
+  .draft-list { display: flex; flex-direction: column; gap: 10px; }
+  .draft-item {
+    border: 1px solid var(--border); border-radius: 10px; padding: 12px 15px;
+    background: var(--surface-2); display: flex; align-items: center;
+    justify-content: space-between; gap: 14px; flex-wrap: wrap;
+  }
+  .draft-item-title { font-weight: 700; font-size: 13.5px; color: var(--text); }
+  .draft-item-meta { font-size: 12px; color: var(--text-muted); margin-top: 2px; word-break: break-all; }
+  .draft-missing-tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+
+  .btn-draft {
+    background: #fffbeb; color: #92400e; border-color: #fcd34d;
+  }
+  .btn-draft:hover:not(:disabled) { background: #fef3c7; border-color: #f59e0b; }
+  .btn-locked {
+    background: #fef2f2; color: #b91c1c; border: 1.5px solid #fca5a5;
+  }
+  .btn-locked:hover:not(:disabled) { background: #fee2e2; border-color: #f87171; }
+  .tab-badge-err {
+    display: inline-block; margin-left: 5px; padding: 1px 7px; border-radius: 999px;
+    background: #dc2626; color: #fff; font-size: 11px; font-weight: 700; vertical-align: middle;
+  }
+  tr.row-flash td { background: #fee2e2 !important; transition: background 0.3s; }
+  .toast-bar {
+    position: fixed; top: 68px; right: 24px; z-index: 200;
+    background: #0f172a; color: #fff; padding: 10px 16px; border-radius: 10px;
+    font-size: 13px; font-weight: 600; box-shadow: 0 10px 28px rgba(15, 23, 42, 0.25);
+    display: none; max-width: 460px; line-height: 1.45;
+  }
+  .toast-bar.show { display: block; }
+  .toast-bar.ok { background: #065f46; }
+  .toast-bar.warn { background: #92400e; }
 
   .container { max-width: 1480px; margin: 18px auto; padding: 0 22px; }
 
@@ -353,8 +433,15 @@
       <p>自动识别重命名 · 抵扣联分拣 · 差旅报销单 Excel（含大写）· 2合1 缩放打印 PDF</p>
     </div>
   </div>
-  <div class="safety-pill">🛡️ 原文件夹只读 · 绝不改动原始票据</div>
+  <div class="topbar-right">
+    <button class="btn btn-sm btn-draft" id="btnDraftsTop" onclick="openDraftsModal()">
+      📦 暂存草稿 (<span id="draftCountTop">0</span>)
+    </button>
+    <div class="safety-pill">🛡️ 原文件夹只读 · 绝不改动原始票据</div>
+  </div>
 </div>
+
+<div class="toast-bar" id="toastBar"></div>
 
 <div class="container">
   <!-- Step 1: Folder Picker -->
@@ -379,6 +466,15 @@
     </div>
   </div>
 
+  <!-- Saved Drafts Card on Home -->
+  <div id="draftsHomeCard" class="card" style="display:none;">
+    <div class="card-title">
+      <span>📦 未完成的暂存报销草稿（补齐缺失材料后可继续生成）</span>
+      <button class="btn btn-sm" onclick="refreshDraftsList()">🔄 刷新草稿</button>
+    </div>
+    <div class="draft-list" id="draftsHomeList"></div>
+  </div>
+
   <!-- Placeholder before first scan -->
   <div id="emptyState" class="card empty-state">
     <div class="big-emoji">🧾</div>
@@ -391,6 +487,30 @@
   <div id="workspace" style="display:none;">
     <!-- Summary Stats -->
     <div class="stats-grid" id="statsGrid"></div>
+
+    <!-- Draft / Incremental Sync Banner -->
+    <div class="sync-banner" id="draftSyncBanner" style="display:none;"></div>
+
+    <!-- Hard Missing-Pair Gate Banner -->
+    <div class="missing-gate-box" id="missingGateBox" style="display:none;">
+      <div class="missing-gate-head">
+        <div>
+          <div class="missing-gate-title" id="missingGateTitle">🚫 发现缺失配对材料，请补充后再进行下一步生成</div>
+          <div class="missing-gate-sub">按差旅报销规范，餐饮发票需配齐支付记录截图、网约车发票需配齐行程单。请补充下方缺失内容；若暂缺材料，可先点击「暂存进度」保留全部编辑，稍后恢复继续。</div>
+        </div>
+      </div>
+      <div class="missing-gate-list" id="missingGateList"></div>
+      <div class="missing-gate-actions">
+        <div class="missing-gate-btns">
+          <button class="btn btn-sm" onclick="openSourceFolder()">📂 打开原文件夹放入文件</button>
+          <button class="btn btn-sm btn-primary" id="btnSyncFolder" onclick="syncSourceFolder()">🔄 扫描原文件夹新增文件</button>
+          <button class="btn btn-sm" id="btnPickSupplement" onclick="pickAndSupplementFiles()">📎 直接选择补充文件</button>
+        </div>
+        <div class="missing-gate-btns">
+          <button class="btn btn-sm btn-draft" onclick="openSaveDraftModal()">💾 暂不补充，先暂存当前进度</button>
+        </div>
+      </div>
+    </div>
 
     <!-- Warnings Banner -->
     <div class="warn-box" id="warnBox" style="display:none;">
@@ -405,13 +525,13 @@
     <div class="card" style="padding-top: 8px;">
       <div class="tabs">
         <button class="tab-btn active" data-tab="tabDocs" onclick="switchTab('tabDocs')">
-          📄 票据文件与重命名预览 (<span id="cntDocs">0</span>)
+          📄 ① 票据核对与配对 (<span id="cntDocs">0</span>)<span class="tab-badge-err" id="tabMissingBadge" style="display:none;"></span>
         </button>
         <button class="tab-btn" data-tab="tabExcel" onclick="switchTab('tabExcel')">
-          📊 差旅报销单 Excel 预览与编辑 (<span id="cntRows">0</span> 行)
+          📊 ② 差旅报销单预览与编辑 (<span id="cntRows">0</span> 行)
         </button>
         <button class="tab-btn" data-tab="tabPrint" onclick="switchTab('tabPrint')">
-          🖨️ 打印排版与输出设置（2合1 · 75%）
+          🖨️ ③ 打印排版与输出设置（2合1 · 75%）
         </button>
       </div>
 
@@ -436,6 +556,8 @@
                 <option value="invoice">按发票开票日</option>
               </select>
             </label>
+            <button class="btn btn-sm" onclick="pickAndSupplementFiles()">📎 补充文件</button>
+            <button class="btn btn-sm" onclick="syncSourceFolder()">🔄 扫描新增</button>
             <button class="btn btn-sm btn-ai" onclick="runAiAudit(true)">🧠 AI 一键查漏体检</button>
             <button class="btn btn-sm" onclick="recomputeDocs(true)">🔄 重新配对并更新命名与表格</button>
           </div>
@@ -554,7 +676,16 @@
               <h4>1. 输出内容选择（全部生成在子文件夹内）</h4>
               <label class="chk-row"><input type="checkbox" id="optRenamed" checked /> 输出重命名后的单张票据 PDF（图片截图自动转 PDF）</label>
               <label class="chk-row"><input type="checkbox" id="optExcel" checked /> 生成差旅费报销单 Excel（自动填好公式与中文大写）</label>
-              <label class="chk-row" style="padding-left:24px;"><input type="checkbox" id="optExcelPdf" checked /> 同时调用本机 Excel 导出 <code>差旅报销单.pdf</code></label>
+              <div class="chk-row" style="padding-left:24px; gap:10px; flex-wrap:wrap; cursor:default;">
+                <label style="display:inline-flex; align-items:center; gap:8px; cursor:pointer;">
+                  <input type="checkbox" id="optExcelPdf" checked />
+                  同时调用本机 Excel 导出 <code>差旅报销单.pdf</code>
+                </label>
+                <select id="excelPdfOrientation" style="width:auto; padding:3px 8px; font-size:12px;">
+                  <option value="portrait" selected>A4 纵向（默认）</option>
+                  <option value="landscape">A4 横向</option>
+                </select>
+              </div>
               <label class="chk-row"><input type="checkbox" id="optTotalPdf" checked /> 合并所有票据为一份总打印 PDF</label>
               <div style="padding-left:24px; margin-bottom:10px;">
                 <input type="text" id="totalPdfName" value="报销单_全部票据打印版.pdf" style="max-width:300px;" />
@@ -614,14 +745,82 @@
   <div class="out-path-hint">
     将输出到新子文件夹：<code id="outPathPreview"></code>
     <span style="margin-left:10px;" id="bottomSummary"></span>
+    <span style="margin-left:10px;" id="bottomGateHint"></span>
   </div>
-  <div style="display:flex; gap:10px; align-items:center;">
+  <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+    <button class="btn btn-draft" id="btnSaveDraft" style="padding:10px 16px; font-size:13.5px;" onclick="openSaveDraftModal()">
+      💾 暂存进度
+    </button>
     <button class="btn btn-ai" id="btnAiCheck" style="padding:10px 18px; font-size:13.5px;" onclick="runAiAudit(true)">
       🧠 AI 智能查漏体检
     </button>
     <button class="btn btn-success" id="btnGenerate" style="padding:10px 24px; font-size:14px;" onclick="generateAll()">
       ✨ 一键生成整理结果
     </button>
+  </div>
+</div>
+
+<!-- Save Draft Modal -->
+<div class="modal-backdrop" id="saveDraftModal" onclick="if(event.target===this) closeModal('saveDraftModal')">
+  <div class="modal" style="max-width:540px;">
+    <div class="modal-head">
+      <span>💾 暂存当前报销进度（本地保存，不改动原文件夹）</span>
+      <button class="btn btn-sm" onclick="closeModal('saveDraftModal')">✕ 关闭</button>
+    </div>
+    <div class="modal-body">
+      <div style="font-size:12.5px; color:var(--text-muted); margin-bottom:12px;">
+        将完整保存当前已扫描的票据、手动修改的表头与备注、排除勾选、补充文件以及打印设置。等缺失材料补齐后，可随时从右上角「暂存草稿」一键恢复并继续生成。
+      </div>
+      <div class="field" style="margin-bottom:10px;">
+        <label>草稿名称</label>
+        <input type="text" id="draftNameInput" placeholder="例如：2026年11月郑州出差报销" />
+      </div>
+      <div class="field" style="margin-bottom:12px;">
+        <label>暂存备忘（可选，记录当前在等什么材料）</label>
+        <input type="text" id="draftNoteInput" placeholder="例如：等同事发餐饮微信付款截图、待下载滴滴行程单" />
+      </div>
+      <div id="saveDraftMissingPreview"></div>
+    </div>
+    <div class="modal-foot" style="justify-content:space-between;">
+      <button class="btn btn-sm" id="btnSaveAsNewDraft" style="display:none;" onclick="confirmSaveDraft(true)">另存为新草稿</button>
+      <div style="display:flex; gap:8px; margin-left:auto;">
+        <button class="btn" onclick="closeModal('saveDraftModal')">取消</button>
+        <button class="btn btn-primary" id="btnConfirmSaveDraft" onclick="confirmSaveDraft(false)">💾 确认暂存</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Drafts Manager Modal -->
+<div class="modal-backdrop" id="draftsModal" onclick="if(event.target===this) closeModal('draftsModal')">
+  <div class="modal" style="max-width:780px;">
+    <div class="modal-head">
+      <span>📦 本地暂存草稿列表</span>
+      <button class="btn btn-sm" onclick="closeModal('draftsModal')">✕ 关闭</button>
+    </div>
+    <div class="modal-body" id="draftsModalBody"></div>
+    <div class="modal-foot">
+      <button class="btn" onclick="closeModal('draftsModal')">关闭</button>
+    </div>
+  </div>
+</div>
+
+<!-- Missing-Pair Block Modal -->
+<div class="modal-backdrop" id="missingBlockModal" onclick="if(event.target===this) closeModal('missingBlockModal')">
+  <div class="modal" style="max-width:680px;">
+    <div class="modal-head" style="background:#fef2f2; color:#991b1b;">
+      <span>🚫 缺少必配材料，补充完才能进行下一步生成</span>
+      <button class="btn btn-sm" onclick="closeModal('missingBlockModal')">✕ 关闭</button>
+    </div>
+    <div class="modal-body" id="missingBlockModalBody"></div>
+    <div class="modal-foot" style="justify-content:space-between; flex-wrap:wrap;">
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button class="btn btn-sm" onclick="closeModal('missingBlockModal'); openSourceFolder();">📂 打开原文件夹</button>
+        <button class="btn btn-sm btn-primary" onclick="closeModal('missingBlockModal'); pickAndSupplementFiles();">📎 选择补充文件</button>
+        <button class="btn btn-sm btn-draft" onclick="closeModal('missingBlockModal'); openSaveDraftModal();">💾 暂不补充，先暂存进度</button>
+      </div>
+      <button class="btn" onclick="closeModal('missingBlockModal')">返回核对</button>
+    </div>
   </div>
 </div>
 
@@ -677,9 +876,18 @@ const STATE = {
   tripRows: [],
   header: {},
   warnings: [],
+  missingRequirements: [],
+  audit: null,
   filter: "all",
   lastOutputDir: "",
   previewLoaded: false,
+  draftId: null,
+  draftName: "",
+  draftNote: "",
+  draftSavedAt: "",
+  newFilesInSourceDir: [],
+  missingSourceFiles: [],
+  draftsList: [],
 };
 
 const TYPE_LABELS = {
@@ -759,11 +967,22 @@ function esc(s) {
   return String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
 }
 
+let toastTimer = null;
+function showToast(msg, kind = "") {
+  const el = document.getElementById("toastBar");
+  if (!el) return;
+  el.textContent = msg;
+  el.className = "toast-bar show" + (kind ? " " + kind : "");
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.classList.remove("show"); }, 3800);
+}
+
 // Restore last folder and load local config defaults
 let DEMO_PATH = "";
 window.addEventListener("DOMContentLoaded", async () => {
   const saved = localStorage.getItem("reimb_last_dir");
   if (saved) document.getElementById("sourceDir").value = saved;
+  refreshDraftsList();
   try {
     const res = await fetch("/api/config");
     if (res.ok) {
@@ -836,17 +1055,30 @@ async function scanFolder() {
     STATE.tripRows = data.trip_rows;
     STATE.header = data.header;
     STATE.warnings = data.warnings;
+    STATE.missingRequirements = data.missing_requirements || [];
     STATE.audit = data.audit || null;
     STATE.previewLoaded = false;
+    STATE.draftId = null;
+    STATE.draftName = "";
+    STATE.draftNote = "";
+    STATE.draftSavedAt = "";
+    STATE.newFilesInSourceDir = [];
+    STATE.missingSourceFiles = [];
 
     document.getElementById("sourceDir").value = data.source_dir;
     document.getElementById("emptyState").style.display = "none";
+    document.getElementById("draftsHomeCard").style.display = "none";
     document.getElementById("workspace").style.display = "block";
     document.getElementById("bottomBar").style.display = "flex";
 
     fillHeaderInputs();
     renderAll();
     updateAiButtonBadge();
+    if (STATE.missingRequirements.length > 0) {
+      showToast(`扫描完成，发现 ${STATE.missingRequirements.length} 项缺少配对材料，请补充或先暂存进度`, "warn");
+    } else {
+      showToast("扫描完成，所有票据配对完整！", "ok");
+    }
   } catch (e) {
     alert("扫描识别出错：" + e.message);
   } finally {
@@ -855,17 +1087,31 @@ async function scanFolder() {
   }
 }
 
-async function recomputeDocs(rebuildRows) {
+async function recomputeDocs(rebuildRows, preserveEdits = false) {
   const mode = document.getElementById("diningDateMode").value;
+  const homeCity = document.getElementById("auditHomeCity")?.value?.trim() || "";
   try {
     const res = await fetch("/api/recompute", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ docs: STATE.docs, dining_date_mode: mode, rebuild_rows: !!rebuildRows }),
+      body: JSON.stringify({
+        docs: STATE.docs,
+        dining_date_mode: mode,
+        rebuild_rows: !!rebuildRows,
+        preserve_edits: !!preserveEdits,
+        trip_rows: STATE.tripRows,
+        header: collectHeader(),
+        home_city: homeCity,
+      }),
     });
     const data = await res.json();
     STATE.docs = data.docs;
     STATE.warnings = data.warnings;
+    STATE.missingRequirements = data.missing_requirements || [];
+    if (data.audit) {
+      STATE.audit = data.audit;
+      updateAiButtonBadge();
+    }
     if (rebuildRows && data.trip_rows) {
       STATE.tripRows = data.trip_rows;
       if (data.header) {
@@ -893,10 +1139,13 @@ function fillHeaderInputs() {
 
 function renderAll() {
   renderStats();
+  renderDraftSyncBanner();
+  renderMissingGate();
   renderWarnings();
   renderDocsTable();
   renderExcelTable();
   updateOutputHint();
+  updateGenerateGateUI();
 }
 
 function calcTripTotals() {
@@ -1041,7 +1290,7 @@ function renderDocsTable() {
     const taxBadge = d.tax_type === "专票" ? "b-purple" : (d.tax_type === "客票" ? "b-indigo" : "b-gray");
 
     return `
-      <tr class="${!d.included ? "excluded" : (hasWarn ? "row-warn" : "")}">
+      <tr data-doc-id="${esc(d.id)}" class="${!d.included ? "excluded" : (hasWarn ? "row-warn" : "")}">
         <td style="text-align:center;">
           <input type="checkbox" ${d.included ? "checked" : ""} onchange="onDocField(${idx}, 'included', this.checked)" />
         </td>
@@ -1078,6 +1327,9 @@ function onDocField(idx, field, val) {
   renderStats();
   renderDocsTable();
   updateOutputHint();
+  if (field === "included" || field === "amount") {
+    recomputeDocs(true, true);
+  }
 }
 
 function onDocTypeChange(idx, val) {
@@ -1087,6 +1339,7 @@ function onDocTypeChange(idx, val) {
   localRebuildTargetName(d);
   renderStats();
   renderDocsTable();
+  recomputeDocs(true, true);
 }
 
 function onDocRouteChange(idx, val) {
@@ -1209,6 +1462,7 @@ function collectSettings() {
     deductible_2up: document.getElementById("ded2up").checked,
     deductible_keep_singles: document.getElementById("optDedSingles").checked,
     export_excel_pdf: document.getElementById("optExcelPdf").checked,
+    excel_pdf_orientation: document.getElementById("excelPdfOrientation")?.value || "portrait",
     generate_renamed_files: document.getElementById("optRenamed").checked,
     generate_excel: document.getElementById("optExcel").checked,
     generate_total_pdf: document.getElementById("optTotalPdf").checked,
@@ -1275,7 +1529,573 @@ function closeModal(id) {
   document.getElementById(id).classList.remove("open");
 }
 
+function applySettingsToInputs(s) {
+  if (!s) return;
+  document.getElementById("outputSubfolder").value = s.output_subfolder || "已整理";
+  document.getElementById("layoutMode").value = s.layout_mode || "2up";
+  document.getElementById("scalePercent").value = s.scale_percent || 75;
+  document.getElementById("alignTop").checked = s.align_top !== false;
+  document.getElementById("cutLine").checked = s.cut_line !== false;
+  document.getElementById("portraitMode").value = s.portrait_mode || "smart_crop";
+  document.getElementById("ded2up").checked = s.deductible_2up !== false;
+  document.getElementById("optDedSingles").checked = !!s.deductible_keep_singles;
+  document.getElementById("optExcelPdf").checked = s.export_excel_pdf !== false;
+  if (document.getElementById("excelPdfOrientation")) {
+    document.getElementById("excelPdfOrientation").value = s.excel_pdf_orientation || "portrait";
+  }
+  document.getElementById("optRenamed").checked = s.generate_renamed_files !== false;
+  document.getElementById("optExcel").checked = s.generate_excel !== false;
+  document.getElementById("optTotalPdf").checked = s.generate_total_pdf !== false;
+  document.getElementById("optDedPdf").checked = s.generate_deductible_pdf !== false;
+  document.getElementById("totalPdfName").value = s.total_pdf_name || "报销单_全部票据打印版.pdf";
+  document.getElementById("diningDateMode").value = s.dining_date_mode || "payment";
+  onScaleSlide();
+}
+
+function renderDraftSyncBanner() {
+  const el = document.getElementById("draftSyncBanner");
+  if (!el) return;
+  const parts = [];
+  let hasNew = false;
+
+  if (STATE.draftId) {
+    parts.push(`<span>📦 当前正在处理暂存草稿：<strong>${esc(STATE.draftName || STATE.draftId)}</strong>${STATE.draftSavedAt ? `（保存于 ${esc(STATE.draftSavedAt)}）` : ""}${STATE.draftNote ? ` · 备忘：${esc(STATE.draftNote)}` : ""}</span>`);
+  } else if (STATE.sourceDir && STATE.draftsList.length > 0) {
+    const matched = STATE.draftsList.find(d => d.source_dir && d.source_dir.toLowerCase() === STATE.sourceDir.toLowerCase());
+    if (matched) {
+      el.className = "sync-banner";
+      el.style.display = "flex";
+      el.innerHTML = `
+        <div style="font-size:12.5px; color:#1e40af;">
+          💡 检测到此文件夹有之前暂存的草稿「<strong>${esc(matched.name)}</strong>」（保存于 ${esc(matched.saved_at)}，${matched.missing_count > 0 ? `当时缺 ${matched.missing_count} 项` : "材料已齐"}），如需恢复之前的备注与编辑可点击恢复。
+        </div>
+        <button class="btn btn-sm btn-primary" onclick="loadDraftById('${esc(matched.draft_id)}')">▶ 恢复该草稿</button>
+      `;
+      return;
+    }
+  }
+
+  if (STATE.newFilesInSourceDir && STATE.newFilesInSourceDir.length > 0) {
+    hasNew = true;
+    const previewNames = STATE.newFilesInSourceDir.slice(0, 4).map(esc).join("、") + (STATE.newFilesInSourceDir.length > 4 ? ` 等 ${STATE.newFilesInSourceDir.length} 个` : "");
+    parts.push(`<div style="color:#065f46; font-weight:700; margin-top:4px;">✨ 检测到原文件夹新增了 ${STATE.newFilesInSourceDir.length} 个文件（${previewNames}），可一键合并并重新配对！</div>`);
+  }
+
+  if (STATE.missingSourceFiles && STATE.missingSourceFiles.length > 0) {
+    parts.push(`<div style="color:#b91c1c; font-size:12px; margin-top:4px;">⚠️ 注意：草稿中有 ${STATE.missingSourceFiles.length} 个原文件在磁盘上已移除或移动（${esc(STATE.missingSourceFiles.slice(0, 3).join("、"))}），请点击「扫描原文件夹新增文件」同步。</div>`);
+  }
+
+  if (parts.length === 0) {
+    el.style.display = "none";
+    return;
+  }
+
+  el.className = "sync-banner" + (hasNew ? " has-new" : "");
+  el.style.display = "flex";
+  el.innerHTML = `
+    <div style="font-size:12.5px; color:#1e3a8a; flex:1;">${parts.join("")}</div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+      ${hasNew ? `<button class="btn btn-sm btn-success" onclick="syncSourceFolder()">🔄 一键合并 ${STATE.newFilesInSourceDir.length} 个新增文件</button>` : ""}
+      ${STATE.draftId ? `<button class="btn btn-sm" onclick="openSaveDraftModal()">💾 更新暂存</button>` : ""}
+    </div>
+  `;
+}
+
+function renderMissingGate() {
+  const box = document.getElementById("missingGateBox");
+  const listEl = document.getElementById("missingGateList");
+  const tabBadge = document.getElementById("tabMissingBadge");
+  const missing = STATE.missingRequirements || [];
+
+  if (missing.length === 0) {
+    box.style.display = "none";
+    if (tabBadge) tabBadge.style.display = "none";
+    return;
+  }
+
+  box.style.display = "block";
+  if (tabBadge) {
+    tabBadge.textContent = `缺 ${missing.length} 项`;
+    tabBadge.style.display = "inline-block";
+  }
+  document.getElementById("missingGateTitle").textContent =
+    `🚫 发现 ${missing.length} 项票据缺少配对材料 — 请补充完整后才能进行下一步生成`;
+
+  listEl.innerHTML = missing.map((m, i) => {
+    const docIdx = STATE.docs.findIndex(d => d.id === m.doc_id);
+    const metaParts = [
+      m.date ? `日期 ${m.date}` : "日期未知",
+      m.amount ? `¥${fmtAmt(m.amount)}` : "",
+      m.merchant || "",
+    ].filter(Boolean).join(" · ");
+
+    return `
+      <div class="missing-item">
+        <div class="missing-item-main">
+          <div class="missing-item-top">
+            <span class="badge b-rose">${i + 1}. ${esc(m.category_label)}</span>
+            <span class="missing-item-src">${esc(m.source_name)}</span>
+            <span style="font-size:12px; color:var(--text-muted);">(${esc(metaParts)})</span>
+          </div>
+          <div class="missing-item-what">👉 需补充内容：${esc(m.missing_what)}</div>
+          ${m.candidate_hint ? `<div class="missing-item-cand">💡 拼单线索：${esc(m.candidate_hint)}</div>` : ""}
+          ${m.action_hint ? `<div class="missing-item-hint">${esc(m.action_hint)}</div>` : ""}
+        </div>
+        <div class="missing-item-ops">
+          ${docIdx >= 0 ? `<button class="btn btn-sm" onclick="openFilePreview(${docIdx})">👁️ 查看原件</button>` : ""}
+          <button class="btn btn-sm" onclick="locateDoc('${esc(m.doc_id)}')">🔎 定位表格</button>
+          <button class="btn btn-sm" style="color:var(--rose);" onclick="excludeMissingDoc('${esc(m.doc_id)}')">暂不报销此项</button>
+        </div>
+      </div>
+    `;
+  }).join("");
+}
+
+function updateGenerateGateUI() {
+  const btn = document.getElementById("btnGenerate");
+  const hint = document.getElementById("bottomGateHint");
+  const missing = STATE.missingRequirements || [];
+  if (!btn) return;
+  if (missing.length > 0) {
+    btn.classList.remove("btn-success");
+    btn.classList.add("btn-locked");
+    btn.innerHTML = `🔒 补齐 ${missing.length} 项缺失材料后生成`;
+    if (hint) {
+      hint.innerHTML = `<span class="badge b-rose">尚缺 ${missing.length} 项配对材料 · 可先暂存进度</span>`;
+    }
+  } else {
+    btn.classList.remove("btn-locked");
+    btn.classList.add("btn-success");
+    btn.innerHTML = "✨ 一键生成整理结果";
+    if (hint) {
+      hint.innerHTML = STATE.draftId
+        ? `<span class="badge b-green">配对已齐 · 已关联暂存草稿</span>`
+        : `<span class="badge b-green">✓ 配对完整，可生成</span>`;
+    }
+  }
+}
+
+function locateDoc(docId) {
+  switchTab("tabDocs");
+  setFilter("all");
+  setTimeout(() => {
+    const tr = document.querySelector(`#docsTbody tr[data-doc-id="${CSS.escape(docId)}"]`);
+    if (tr) {
+      tr.scrollIntoView({ behavior: "smooth", block: "center" });
+      tr.classList.add("row-flash");
+      setTimeout(() => tr.classList.remove("row-flash"), 1800);
+    }
+  }, 50);
+}
+
+async function excludeMissingDoc(docId) {
+  const idx = STATE.docs.findIndex(d => d.id === docId);
+  if (idx < 0) return;
+  STATE.docs[idx].included = false;
+  await recomputeDocs(true, true);
+  if (STATE.missingRequirements.length === 0) {
+    showToast("已移出该项，所有必配材料已齐，可进行下一步生成！", "ok");
+  } else {
+    showToast(`已将「${STATE.docs[idx].source_name}」设为本次不报销`, "");
+  }
+}
+
+async function openSourceFolder() {
+  if (!STATE.sourceDir) return;
+  try {
+    await fetch("/api/open-folder", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ path: STATE.sourceDir }),
+    });
+  } catch (e) {
+    alert("打开原文件夹失败：" + e);
+  }
+}
+
+async function syncSourceFolder() {
+  if (!STATE.sourceDir) return;
+  const btn = document.getElementById("btnSyncFolder");
+  const prevHtml = btn ? btn.innerHTML : "";
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span> 扫描新增中...';
+  }
+  try {
+    const res = await fetch("/api/sync-folder", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        source_dir: STATE.sourceDir,
+        docs: STATE.docs,
+        trip_rows: STATE.tripRows,
+        header: collectHeader(),
+        dining_date_mode: document.getElementById("diningDateMode").value,
+        home_city: document.getElementById("auditHomeCity")?.value?.trim() || "",
+      }),
+    });
+    if (!res.ok) {
+      const err = await res.json();
+      throw new Error(err.detail || "增量扫描失败");
+    }
+    const data = await res.json();
+    STATE.docs = data.docs;
+    STATE.tripRows = data.trip_rows;
+    STATE.warnings = data.warnings;
+    STATE.missingRequirements = data.missing_requirements || [];
+    STATE.audit = data.audit || STATE.audit;
+    STATE.newFilesInSourceDir = [];
+    STATE.missingSourceFiles = [];
+    STATE.previewLoaded = false;
+
+    renderAll();
+    updateAiButtonBadge();
+
+    const added = data.added_files || [];
+    const removed = data.removed_files || [];
+    if (added.length > 0) {
+      const statusMsg = STATE.missingRequirements.length === 0
+        ? "所有缺失配对已补齐，可点击「一键生成」！"
+        : `当前还缺 ${STATE.missingRequirements.length} 项配对材料。`;
+      showToast(`已新增识别 ${added.length} 个文件（${added.slice(0, 2).join("、")}），${statusMsg}`, STATE.missingRequirements.length === 0 ? "ok" : "warn");
+    } else if (removed.length > 0) {
+      showToast(`已同步移除了 ${removed.length} 个原目录中不存在的文件`, "");
+    } else {
+      showToast("原文件夹暂无新增文件；请先把缺失的截图/发票放入原文件夹后再点扫描", "warn");
+    }
+  } catch (e) {
+    alert("增量扫描失败：" + e.message);
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = prevHtml || "🔄 扫描原文件夹新增文件";
+    }
+  }
+}
+
+async function pickAndSupplementFiles() {
+  const btn = document.getElementById("btnPickSupplement");
+  const prevHtml = btn ? btn.innerHTML : "";
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = "等待选择文件...";
+  }
+  try {
+    const pickRes = await fetch(
+      "/api/pick-files" + (STATE.sourceDir ? "?initial_dir=" + encodeURIComponent(STATE.sourceDir) : ""),
+      { method: "POST" }
+    );
+    const pickData = await pickRes.json();
+    const paths = pickData.paths || [];
+    if (paths.length === 0) return;
+
+    if (btn) btn.innerHTML = '<span class="spinner"></span> 正在识别补充文件...';
+    const res = await fetch("/api/supplement-files", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        file_paths: paths,
+        docs: STATE.docs,
+        trip_rows: STATE.tripRows,
+        header: collectHeader(),
+        dining_date_mode: document.getElementById("diningDateMode").value,
+        home_city: document.getElementById("auditHomeCity")?.value?.trim() || "",
+      }),
+    });
+    if (!res.ok) {
+      const err = await res.json();
+      throw new Error(err.detail || "补充文件识别失败");
+    }
+    const data = await res.json();
+    STATE.docs = data.docs;
+    STATE.tripRows = data.trip_rows;
+    STATE.warnings = data.warnings;
+    STATE.missingRequirements = data.missing_requirements || [];
+    STATE.audit = data.audit || STATE.audit;
+    STATE.previewLoaded = false;
+
+    renderAll();
+    updateAiButtonBadge();
+
+    const added = data.added_files || [];
+    const skipped = data.skipped_files || [];
+    if (added.length > 0) {
+      const statusMsg = STATE.missingRequirements.length === 0
+        ? "配对已全部补齐，可以进行下一步生成！"
+        : `目前还缺 ${STATE.missingRequirements.length} 项配对材料。`;
+      showToast(`已补充 ${added.length} 个文件，${statusMsg}`, STATE.missingRequirements.length === 0 ? "ok" : "warn");
+    } else if (skipped.length > 0) {
+      showToast(`未新增文件（已跳过：${skipped.slice(0, 2).join("、")}）`, "warn");
+    }
+  } catch (e) {
+    alert("补充文件失败：" + e.message);
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = prevHtml || "📎 直接选择补充文件";
+    }
+  }
+}
+
+function openMissingBlockModal() {
+  const missing = STATE.missingRequirements || [];
+  const body = document.getElementById("missingBlockModalBody");
+  body.innerHTML = `
+    <div style="margin-bottom:12px; font-size:13px; color:#7f1d1d;">
+      以下 <strong>${missing.length}</strong> 项票据缺少必需的配对文件，补充完整后即可解锁生成；如果暂时没有这些文件，请点击下方<strong>「暂不补充，先暂存进度」</strong>保存当前全部编辑，等拿到截图/发票后再恢复继续。
+    </div>
+    <div class="missing-gate-list" style="margin-bottom:0;">
+      ${missing.map((m, i) => `
+        <div class="missing-item">
+          <div class="missing-item-main">
+            <div class="missing-item-top">
+              <span class="badge b-rose">${i + 1}. ${esc(m.category_label)}</span>
+              <span class="missing-item-src">${esc(m.source_name)}</span>
+              <span style="font-size:12px; color:var(--text-muted);">${esc(m.date || "")} ${m.amount ? "¥" + fmtAmt(m.amount) : ""}</span>
+            </div>
+            <div class="missing-item-what">👉 缺少：${esc(m.missing_what)}</div>
+            ${m.candidate_hint ? `<div class="missing-item-cand">💡 ${esc(m.candidate_hint)}</div>` : ""}
+          </div>
+        </div>
+      `).join("")}
+    </div>
+  `;
+  document.getElementById("missingBlockModal").classList.add("open");
+}
+
+/* ==================== Draft Stash Management ==================== */
+async function refreshDraftsList() {
+  try {
+    const res = await fetch("/api/drafts");
+    if (!res.ok) return;
+    STATE.draftsList = await res.json();
+    const cnt = STATE.draftsList.length;
+    const badge = document.getElementById("draftCountTop");
+    if (badge) badge.textContent = cnt;
+    renderDraftsHomeCard();
+    if (document.getElementById("draftsModal").classList.contains("open")) {
+      renderDraftsModalBody();
+    }
+  } catch (e) {}
+}
+
+function buildDraftListHtml(drafts) {
+  if (!drafts || drafts.length === 0) {
+    return `<div style="text-align:center; padding:28px 16px; color:var(--text-muted);">暂无暂存草稿。在整理报销遇到缺票或中途离开时，点击底部「💾 暂存进度」即可保存。</div>`;
+  }
+  return drafts.map(d => {
+    const isCur = STATE.draftId && STATE.draftId === d.draft_id;
+    const missingHtml = d.missing_count > 0
+      ? `<div class="draft-missing-tags">
+          <span class="badge b-rose">待补充 ${d.missing_count} 项</span>
+          ${(d.missing_briefs || []).slice(0, 4).map(b => `<span class="badge b-amber">${esc(b)}</span>`).join("")}
+          ${(d.missing_briefs || []).length > 4 ? `<span class="badge b-gray">+${d.missing_briefs.length - 4} 项</span>` : ""}
+        </div>`
+      : `<div class="draft-missing-tags"><span class="badge b-green">✓ 配对已齐，可继续生成</span></div>`;
+
+    return `
+      <div class="draft-item">
+        <div style="flex:1; min-width:260px;">
+          <div class="draft-item-title">
+            ${esc(d.name)} ${isCur ? '<span class="badge b-blue">当前打开</span>' : ""}
+            <span style="font-weight:600; color:var(--primary); margin-left:8px;">¥${Number(d.grand_total || 0).toFixed(2)}</span>
+            <span style="font-size:12px; font-weight:500; color:var(--text-muted); margin-left:6px;">${d.included_count} 张附件</span>
+          </div>
+          <div class="draft-item-meta">📁 ${esc(d.source_dir)} ${!d.source_dir_exists ? '<span class="badge b-rose">目录不存在</span>' : ""} · 暂存于 ${esc(d.saved_at)}</div>
+          ${d.note ? `<div class="draft-item-meta" style="color:#334155;">📝 备忘：${esc(d.note)}</div>` : ""}
+          ${missingHtml}
+        </div>
+        <div style="display:flex; gap:8px; align-items:center;">
+          <button class="btn btn-sm btn-primary" onclick="loadDraftById('${esc(d.draft_id)}')">▶ 继续处理</button>
+          <button class="btn btn-sm" style="color:var(--rose);" onclick="deleteDraftById('${esc(d.draft_id)}')">🗑️ 删除</button>
+        </div>
+      </div>
+    `;
+  }).join("");
+}
+
+function renderDraftsHomeCard() {
+  const card = document.getElementById("draftsHomeCard");
+  const list = document.getElementById("draftsHomeList");
+  const workspaceOpen = document.getElementById("workspace").style.display !== "none";
+  if (!card || !list) return;
+  if (workspaceOpen || STATE.draftsList.length === 0) {
+    card.style.display = "none";
+    return;
+  }
+  card.style.display = "block";
+  list.innerHTML = buildDraftListHtml(STATE.draftsList);
+}
+
+function openDraftsModal() {
+  renderDraftsModalBody();
+  document.getElementById("draftsModal").classList.add("open");
+  refreshDraftsList();
+}
+
+function renderDraftsModalBody() {
+  const body = document.getElementById("draftsModalBody");
+  if (!body) return;
+  body.innerHTML = `<div class="draft-list">${buildDraftListHtml(STATE.draftsList)}</div>`;
+}
+
+function openSaveDraftModal() {
+  if (!STATE.sourceDir || STATE.docs.length === 0) {
+    alert("请先扫描一个报销文件夹后再暂存进度");
+    return;
+  }
+  const folderName = STATE.sourceDir.replace(/[\\\/]+$/, "").split(/[\\\/]/).pop() || "差旅报销草稿";
+  document.getElementById("draftNameInput").value = STATE.draftName || folderName;
+  document.getElementById("draftNoteInput").value = STATE.draftNote || "";
+  document.getElementById("btnSaveAsNewDraft").style.display = STATE.draftId ? "inline-flex" : "none";
+  document.getElementById("btnConfirmSaveDraft").textContent = STATE.draftId ? "💾 更新此暂存草稿" : "💾 确认暂存";
+
+  const preview = document.getElementById("saveDraftMissingPreview");
+  const missing = STATE.missingRequirements || [];
+  if (missing.length > 0) {
+    preview.innerHTML = `
+      <div style="background:#fffbeb; border:1px solid #fde68a; border-radius:8px; padding:10px 12px; font-size:12.5px; color:#92400e;">
+        <div style="font-weight:700; margin-bottom:4px;">本次暂存将一并记录以下 ${missing.length} 项待补充材料：</div>
+        <ul style="margin:0; padding-left:18px;">
+          ${missing.map(m => `<li><strong>${esc(m.category_label)}</strong>：${esc(m.source_name)} — ${esc(m.missing_what)}</li>`).join("")}
+        </ul>
+      </div>
+    `;
+  } else {
+    preview.innerHTML = `<div style="background:var(--emerald-soft); border:1px solid #a7f3d0; border-radius:8px; padding:9px 12px; font-size:12.5px; color:var(--emerald);">✓ 当前所有配对材料已完整，暂存后下次恢复可直接生成。</div>`;
+  }
+  document.getElementById("saveDraftModal").classList.add("open");
+}
+
+async function confirmSaveDraft(saveAsNew = false) {
+  const btn = document.getElementById("btnConfirmSaveDraft");
+  btn.disabled = true;
+  try {
+    const payload = {
+      draft_id: saveAsNew ? null : STATE.draftId,
+      name: document.getElementById("draftNameInput").value.trim(),
+      note: document.getElementById("draftNoteInput").value.trim(),
+      source_dir: STATE.sourceDir,
+      docs: STATE.docs,
+      trip_rows: STATE.tripRows,
+      header: collectHeader(),
+      settings: collectSettings(),
+      home_city: document.getElementById("auditHomeCity")?.value?.trim() || "",
+    };
+    const res = await fetch("/api/drafts", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) {
+      const err = await res.json();
+      throw new Error(err.detail || "暂存失败");
+    }
+    const summary = await res.json();
+    STATE.draftId = summary.draft_id;
+    STATE.draftName = summary.name;
+    STATE.draftNote = summary.note;
+    STATE.draftSavedAt = summary.saved_at;
+    closeModal("saveDraftModal");
+    await refreshDraftsList();
+    renderDraftSyncBanner();
+    updateGenerateGateUI();
+    showToast(`已暂存草稿「${summary.name}」！补齐材料后可随时从右上角恢复继续`, "ok");
+  } catch (e) {
+    alert("暂存草稿失败：" + e.message);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function loadDraftById(draftId) {
+  try {
+    const res = await fetch("/api/drafts/" + encodeURIComponent(draftId));
+    if (!res.ok) {
+      const err = await res.json();
+      throw new Error(err.detail || "恢复草稿失败");
+    }
+    const rec = await res.json();
+    STATE.draftId = rec.draft_id;
+    STATE.draftName = rec.name;
+    STATE.draftNote = rec.note || "";
+    STATE.draftSavedAt = rec.saved_at || "";
+    STATE.sourceDir = rec.source_dir;
+    STATE.docs = rec.docs || [];
+    STATE.tripRows = rec.trip_rows || [];
+    STATE.header = rec.header || {};
+    STATE.warnings = rec.warnings || [];
+    STATE.missingRequirements = rec.missing_requirements || [];
+    STATE.audit = rec.audit || null;
+    STATE.newFilesInSourceDir = rec.new_files_in_source_dir || [];
+    STATE.missingSourceFiles = rec.missing_source_files || [];
+    STATE.previewLoaded = false;
+
+    document.getElementById("sourceDir").value = rec.source_dir;
+    if (rec.home_city && document.getElementById("auditHomeCity")) {
+      document.getElementById("auditHomeCity").value = rec.home_city;
+    }
+    applySettingsToInputs(rec.settings);
+    fillHeaderInputs();
+
+    closeModal("draftsModal");
+    document.getElementById("emptyState").style.display = "none";
+    document.getElementById("draftsHomeCard").style.display = "none";
+    document.getElementById("workspace").style.display = "block";
+    document.getElementById("bottomBar").style.display = "flex";
+
+    renderAll();
+    updateAiButtonBadge();
+
+    if (STATE.newFilesInSourceDir.length > 0) {
+      showToast(`已恢复草稿，并检测到原文件夹有 ${STATE.newFilesInSourceDir.length} 个新增文件，可一键合并！`, "ok");
+    } else if (STATE.missingRequirements.length > 0) {
+      showToast(`已恢复草稿「${rec.name}」，尚缺 ${STATE.missingRequirements.length} 项配对材料待补充`, "warn");
+    } else {
+      showToast(`已恢复草稿「${rec.name}」，配对已齐可直接生成`, "ok");
+    }
+  } catch (e) {
+    alert("恢复草稿失败：" + e.message);
+  }
+}
+
+async function deleteDraftById(draftId, silent = false) {
+  const found = (STATE.draftsList || []).find(d => d.draft_id === draftId);
+  const label = (found && found.name) || (STATE.draftId === draftId ? STATE.draftName : "") || draftId;
+  if (!silent && !confirm(`确定删除暂存草稿「${label}」吗？（不会影响原文件夹中的任何票据）`)) {
+    return;
+  }
+  try {
+    const res = await fetch("/api/drafts/" + encodeURIComponent(draftId), { method: "DELETE" });
+    if (!res.ok) throw new Error("删除失败");
+    if (STATE.draftId === draftId) {
+      STATE.draftId = null;
+      STATE.draftName = "";
+      STATE.draftNote = "";
+      STATE.draftSavedAt = "";
+      renderDraftSyncBanner();
+      updateGenerateGateUI();
+    }
+    await refreshDraftsList();
+    showToast("已清理暂存草稿", "");
+  } catch (e) {
+    alert("删除草稿失败：" + e.message);
+  }
+}
+
 async function generateAll() {
+  if (STATE.missingRequirements && STATE.missingRequirements.length > 0) {
+    const gate = document.getElementById("missingGateBox");
+    if (gate) {
+      gate.scrollIntoView({ behavior: "smooth", block: "center" });
+      gate.classList.remove("pulse");
+      void gate.offsetWidth;
+      gate.classList.add("pulse");
+    }
+    openMissingBlockModal();
+    return;
+  }
+
   const btn = document.getElementById("btnGenerate");
   btn.disabled = true;
   btn.innerHTML = '<span class="spinner"></span> 正在生成文件、Excel 与打印 PDF...';
@@ -1294,10 +2114,19 @@ async function generateAll() {
     });
     if (!res.ok) {
       const err = await res.json();
-      throw new Error(err.detail || "生成失败");
+      if (err.detail && typeof err.detail === "object" && err.detail.code === "MISSING_REQUIRED_PAIRS") {
+        STATE.missingRequirements = err.detail.missing_requirements || [];
+        renderMissingGate();
+        updateGenerateGateUI();
+        openMissingBlockModal();
+        return;
+      }
+      const msg = (err.detail && typeof err.detail === "object") ? (err.detail.message || JSON.stringify(err.detail)) : (err.detail || "生成失败");
+      throw new Error(msg);
     }
     const data = await res.json();
     STATE.lastOutputDir = data.output_dir;
+    const orientLabel = (payload.settings.excel_pdf_orientation === "landscape") ? "A4 横向" : "A4 纵向";
 
     let html = `
       <div style="background:var(--emerald-soft); border:1px solid #a7f3d0; padding:12px 14px; border-radius:10px; margin-bottom:14px;">
@@ -1307,11 +2136,19 @@ async function generateAll() {
       <ul style="padding-left:18px; line-height:1.8; margin:0 0 12px 0;">
         <li><strong>重命名票据文件：</strong>${data.renamed_count} 个 PDF（图片已自动转 PDF）</li>
         ${data.excel_path ? `<li><strong>差旅报销单 Excel：</strong><code>${esc(data.excel_path.split("\\").pop())}</code>（总计 <strong>¥${data.grand_total.toFixed(2)}</strong> / ${esc(data.grand_total_cn)}）</li>` : ""}
-        ${data.excel_pdf_path ? `<li><strong>报销单打印版 PDF：</strong><code>差旅报销单.pdf</code></li>` : ""}
+        ${data.excel_pdf_path ? `<li><strong>报销单打印版 PDF：</strong><code>差旅报销单.pdf</code>（${orientLabel}）</li>` : ""}
         ${data.total_pdf_path ? `<li><strong>全部票据总打印 PDF：</strong><code>${esc(data.total_pdf_path.split("\\").pop())}</code>（共 <strong>${data.total_pdf_pages}</strong> 页 A4）</li>` : ""}
         ${data.deductible_pdf_path ? `<li><strong>抵扣联打印 PDF：</strong><code>多打一份\\多打一份.pdf</code>（含 ${data.deductible_count} 张抵扣票，共 <strong>${data.deductible_pdf_pages}</strong> 页 A4）</li>` : ""}
       </ul>
     `;
+    if (STATE.draftId) {
+      html += `
+        <div style="background:#eff6ff; border:1px solid #bfdbfe; padding:10px 12px; border-radius:8px; margin-bottom:12px; display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
+          <span style="font-size:12.5px; color:#1e40af;">📦 当前关联的暂存草稿「${esc(STATE.draftName || STATE.draftId)}」已完成生成，是否清理？</span>
+          <button class="btn btn-sm" onclick="deleteDraftById('${esc(STATE.draftId)}', true); this.parentElement.remove();">🗑️ 清理此草稿</button>
+        </div>
+      `;
+    }
     if (data.warnings && data.warnings.length > 0) {
       html += `<div class="warn-box" style="margin-bottom:0;"><strong>提示：</strong><ul class="warn-list">${data.warnings.map(w => `<li>${esc(w)}</li>`).join("")}</ul></div>`;
     }
@@ -1321,7 +2158,7 @@ async function generateAll() {
     alert("生成出错：" + e.message);
   } finally {
     btn.disabled = false;
-    btn.innerHTML = "✨ 一键生成整理结果";
+    updateGenerateGateUI();
   }
 }
 
