@@ -1330,7 +1330,7 @@ function onDocField(idx, field, val) {
   renderStats();
   renderDocsTable();
   updateOutputHint();
-  if (field === "included" || field === "amount") {
+  if (field === "included" || field === "amount" || field === "date") {
     recomputeDocs(true, true);
   }
 }
@@ -1356,6 +1356,7 @@ function onDocRouteChange(idx, val) {
   }
   localRebuildTargetName(d);
   renderDocsTable();
+  recomputeDocs(true, true);
 }
 
 function renderExcelTable() {

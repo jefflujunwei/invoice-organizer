@@ -5,6 +5,7 @@ from datetime import date, timedelta
 from typing import Dict, List, Optional
 
 from .excel_builder import compute_grand_total
+from .grouper import get_standalone_unpaired_dining_payments
 from .models import AuditCategory, AuditItem, AuditReport, HeaderConfig, ParsedDoc, TripRow
 from .utils import fmt_amount, round2
 
@@ -553,11 +554,15 @@ def run_ai_audit(
             detail="将自动合并生成 2 合 1 缩放打印版 多打一份\\多打一份.pdf。",
         ))
 
-    # 5.2 Accounting reconciliation
-    primary_sum = round2(sum(
-        d.amount for d in active
-        if d.doc_type in ("rail", "flight", "ride_invoice", "hotel_invoice", "dining_invoice", "other")
-    ))
+    # 5.2 Accounting reconciliation (include standalone unpaired dining payments synced to reimbursement rows)
+    standalone_din_pays = get_standalone_unpaired_dining_payments(active)
+    primary_sum = round2(
+        sum(
+            d.amount for d in active
+            if d.doc_type in ("rail", "flight", "ride_invoice", "hotel_invoice", "dining_invoice", "other")
+        )
+        + sum(p.amount for p in standalone_din_pays)
+    )
     excel_total = compute_grand_total(trip_rows)
     if abs(primary_sum - excel_total) >= 0.01:
         c5_items.append(AuditItem(

@@ -483,15 +483,37 @@ def _dec_sum(vals: List[float]) -> float:
     return round2(float(s))
 
 
+def get_standalone_unpaired_dining_payments(docs: List[ParsedDoc]) -> List[ParsedDoc]:
+    """Return included unpaired dining_payment docs not already covered by a larger unpaired
+    dining_invoice from the same merchant (split-payment partial piece). Ensuring these are synced
+    into trip_rows guarantees all dining expenses appear in the travel reimbursement sheet."""
+    active = [d for d in docs if d.included]
+    unpaired_invs = [d for d in active if d.doc_type == "dining_invoice" and d.pair_status != "paired" and d.amount > 0]
+    unpaired_pays = [d for d in active if d.doc_type == "dining_payment" and d.pair_status != "paired" and d.amount > 0]
+
+    standalone: List[ParsedDoc] = []
+    for p in unpaired_pays:
+        is_partial_of_existing_inv = any(
+            inv.amount > p.amount and _merchant_overlap_score(inv, p) > 0
+            for inv in unpaired_invs
+        )
+        if not is_partial_of_existing_inv:
+            standalone.append(p)
+    return standalone
+
+
 def build_trip_rows(docs: List[ParsedDoc]) -> Tuple[List[TripRow], List[str]]:
     """Aggregate parsed documents into Excel reimbursement rows (one-way trip day logic)."""
     warnings: List[str] = []
     active = [d for d in docs if d.included]
+    cfg = load_local_config()
+    home_city = (cfg.get("home_city") or "上海").strip()
 
     transits = [d for d in active if d.doc_type in ("rail", "flight")]
     rides = [d for d in active if d.doc_type == "ride_invoice"]
     hotels = [d for d in active if d.doc_type == "hotel_invoice"]
     dinings = [d for d in active if d.doc_type == "dining_invoice"]
+    standalone_din_pays = get_standalone_unpaired_dining_payments(active)
     others = [d for d in active if d.doc_type == "other" and d.amount > 0]
 
     transit_by_date: Dict[str, List[ParsedDoc]] = {}
@@ -568,7 +590,7 @@ def build_trip_rows(docs: List[ParsedDoc]) -> Tuple[List[TripRow], List[str]]:
 
     def _ensure_standalone_row(d_str: str, place: str = "") -> TripRow:
         if d_str not in rows_by_date:
-            dt = _parse_iso(d_str)
+            dt = None if d_str == "9999-12-31" else _parse_iso(d_str)
             rows_by_date[d_str] = TripRow(
                 id=f"row_{d_str}",
                 dep_month=dt.month if dt else None,
@@ -668,26 +690,45 @@ def build_trip_rows(docs: List[ParsedDoc]) -> Tuple[List[TripRow], List[str]]:
         for h in h_list:
             row.doc_ids.append(h.id)
 
-    for dn in dinings:
-        if not dn.date:
-            continue
-        target = None
-        if dn.date in rows_by_date and rows_by_date[dn.date].transit_type:
-            target = dn.date
-            remarks_by_date[target].append(f"含当天{dn.city}客户接待餐饮发票{fmt_amount(dn.amount)}元")
+    def _short_merchant(name: str) -> str:
+        s = (name or "").strip()
+        if not s:
+            return ""
+        return s[:12] + ("…" if len(s) > 12 else "")
+
+    all_billable_dinings: List[Tuple[ParsedDoc, bool]] = [(d, False) for d in dinings] + [
+        (p, True) for p in standalone_din_pays
+    ]
+
+    for dn, is_pay_only in all_billable_dinings:
+        eff_date = dn.date or dn.invoice_date or ""
+        kind_label = "餐饮支付记录" if is_pay_only else "餐饮发票"
+        missing_suffix = "（缺餐饮发票）" if is_pay_only else ("（缺支付截图）" if dn.pair_status == "missing_partner" else "")
+        merch = _short_merchant(dn.merchant)
+        merch_part = f"[{merch}]" if merch else ""
+        amt_text = f"{fmt_amount(dn.amount)}元" if dn.amount > 0 else "（金额待补）"
+
+        if not eff_date:
+            target = "9999-12-31"
+            _ensure_standalone_row(target, dn.city)
+            remarks_by_date[target].append(f"{dn.city}{kind_label}{merch_part}{amt_text}{missing_suffix}（日期待补）")
+            warnings.append(f"餐饮 [{dn.merchant or dn.source_name}] (¥{fmt_amount(dn.amount)}) 缺少日期，已放入报销单末尾单独行，请补全日期")
+        elif eff_date in rows_by_date and rows_by_date[eff_date].transit_type:
+            target = eff_date
+            remarks_by_date[target].append(f"含当天{dn.city}{kind_label}{merch_part}{amt_text}{missing_suffix}")
         else:
-            dn_dt = _parse_iso(dn.date)
+            dn_dt = _parse_iso(eff_date)
             attached = None
-            if dn_dt and dn.city != "上海":
-                attached = _find_attach_date(dn.date, prefer="same_or_next", max_after=4, max_before=2)
+            if dn_dt and (not home_city or dn.city != home_city):
+                attached = _find_attach_date(eff_date, prefer="same_or_next", max_after=4, max_before=2)
             if attached:
                 target = attached
-                remarks_by_date[target].append(f"含{dn.date[5:]}{dn.city}客户接待餐饮发票{fmt_amount(dn.amount)}元")
+                remarks_by_date[target].append(f"含{eff_date[5:]}{dn.city}{kind_label}{merch_part}{amt_text}{missing_suffix}")
             else:
-                target = dn.date
+                target = eff_date
                 _ensure_standalone_row(target, dn.city)
-                remarks_by_date[target].append(f"{dn.date[5:]}{dn.city}客户接待餐饮发票{fmt_amount(dn.amount)}元（请核对归属行程）")
-                warnings.append(f"餐饮 [{dn.merchant or dn.source_name}] ({dn.date} {dn.city} ¥{fmt_amount(dn.amount)}) 未处于差旅行程日，已单独列行，可按需调整")
+                remarks_by_date[target].append(f"{eff_date[5:]}{dn.city}{kind_label}{merch_part}{amt_text}{missing_suffix}（请核对归属行程）")
+                warnings.append(f"餐饮 [{dn.merchant or dn.source_name}] ({eff_date} {dn.city} ¥{fmt_amount(dn.amount)}) 未处于差旅行程日，已单独列行并计入报销单，可按需调整")
 
         row = rows_by_date[target]
         row.meal_days = (row.meal_days or 0) + 1
@@ -867,7 +908,11 @@ def merge_trip_rows_preserving_edits(old_rows: List[TripRow], new_rows: List[Tri
                 if set(prev.doc_ids) == set(nr.doc_ids):
                     nr.remark = prev.remark
                 elif nr.remark:
-                    old_parts = [p.strip() for p in prev.remark.split("；") if p.strip()]
+                    stale_markers = ("（缺餐饮发票）", "（缺支付截图）", "（日期待补）")
+                    old_parts = [
+                        p.strip() for p in prev.remark.split("；")
+                        if p.strip() and not any(m in p for m in stale_markers)
+                    ]
                     new_parts = [p.strip() for p in nr.remark.split("；") if p.strip()]
                     combined = list(old_parts)
                     for part in new_parts:

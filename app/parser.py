@@ -690,11 +690,20 @@ def parse_single_file(file_path: str) -> ParsedDoc:
     ):
         return _parse_ride_invoice(doc, txt)
 
-    if has_invoice_header and any(k in txt for k in ("住宿服务", "住宿费", "酒店管理", "宾馆")):
+    if has_invoice_header and any(k in txt for k in ("住宿服务", "住宿费")):
         return _parse_hotel_invoice(doc, txt)
 
-    if has_invoice_header and any(k in txt for k in ("餐饮服务", "餐饮费", "餐饮", "餐费", "饮食服务")):
+    if has_invoice_header and (
+        any(k in txt for k in (
+            "餐饮服务", "餐饮费", "餐饮", "餐费", "饮食服务", "饮食",
+            "非酒精饮料", "外卖", "饭店", "餐厅", "酒楼", "火锅", "烧烤", "小吃", "咖啡", "茶饮", "食堂",
+        ))
+        or any(k in fn for k in ("餐饮", "餐费"))
+    ):
         return _parse_dining_invoice(doc, txt)
+
+    if has_invoice_header and any(k in txt for k in ("酒店管理", "宾馆", "酒店")):
+        return _parse_hotel_invoice(doc, txt)
 
     if not has_invoice_header and ("入住日期" in txt and "离店日期" in txt):
         return _parse_hotel_folio(doc, txt)

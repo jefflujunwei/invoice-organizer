@@ -254,9 +254,70 @@ def test_missing_pair_gate_and_draft_stash():
         assert list_drafts(drafts_dir=drafts_dir) == []
 
 
+def test_all_dining_synced_to_reimbursement_rows():
+    """Verify paired dining, unpaired dining invoice (even undated), and standalone dining payment
+    screenshots all sync into the reimbursement table & Excel without double-counting split payments."""
+    docs = [
+        ParsedDoc(
+            id="r1", source_path="r1.pdf", source_name="r1.pdf", ext=".pdf",
+            doc_type="rail", date="2026-10-10", mmdd="1010", time="08:00",
+            from_city="上海", to_city="郑州", amount=400.0, tax_type="客票", deductible=True,
+        ),
+        # Unpaired dining invoice WITH date
+        ParsedDoc(
+            id="d_inv1", source_path="d1.pdf", source_name="d1.pdf", ext=".pdf",
+            doc_type="dining_invoice", date="2026-10-10", invoice_date="2026-10-10", mmdd="1010",
+            city="郑州", merchant="老味道烩面馆", amount=120.0, tax_type="普票",
+        ),
+        # Unpaired dining invoice WITHOUT date (must NOT be dropped!)
+        ParsedDoc(
+            id="d_inv2", source_path="d2.pdf", source_name="d2.pdf", ext=".pdf",
+            doc_type="dining_invoice", date="", invoice_date="", mmdd="",
+            city="郑州", merchant="无日期餐厅", amount=80.0, tax_type="普票",
+        ),
+        # Standalone dining payment screenshot without matching invoice (must be synced to meal_amount!)
+        ParsedDoc(
+            id="d_pay_only", source_path="p_only.jpg", source_name="p_only.jpg", ext=".jpg", is_image=True,
+            doc_type="dining_payment", date="2026-10-10", mmdd="1010",
+            city="郑州", merchant="路边咖啡店", amount=35.5,
+        ),
+        # Partial split payment belonging to d_inv1 (same merchant, smaller amount -> must NOT double-count!)
+        ParsedDoc(
+            id="d_pay_part", source_path="p_part.jpg", source_name="p_part.jpg", ext=".jpg", is_image=True,
+            doc_type="dining_payment", date="2026-10-10", mmdd="1010",
+            city="郑州", merchant="老味道烩面馆", amount=50.0,
+        ),
+    ]
+
+    docs, _ = pair_documents(docs, dining_date_mode="payment")
+    rows, _ = build_trip_rows(docs)
+
+    total_meal = round(sum((r.meal_amount or 0.0) for r in rows), 2)
+    # Expected meal total: 120 (d_inv1) + 80 (d_inv2 undated) + 35.5 (standalone pay) = 235.5 (NOT +50 partial)
+    assert total_meal == 235.5, f"Expected 235.5, got {total_meal}, rows={rows}"
+
+    # Undated dining row must NOT get fake 12月31日
+    undated_row = next(r for r in rows if r.id == "row_9999-12-31")
+    assert undated_row.dep_month is None and undated_row.dep_day is None
+    assert undated_row.meal_amount == 80.0
+
+    # Accounting reconciliation in auditor must match exact Excel total (400 + 235.5 = 635.5)
+    header = HeaderConfig(title="差旅费报销单", department="测试部", person_name="张三", reason="出差", excel_filename="test.xlsx")
+    audit = run_ai_audit(docs, rows, header, home_city="上海")
+    reconcile_cat = next(c for c in audit.categories if c.key == "reconcile")
+    assert any("账票金额精确一致：¥635.50" in it.title for it in reconcile_cat.items), reconcile_cat.items
+
+    # Verify Excel output contains the exact meal sum and grand total
+    with tempfile.TemporaryDirectory() as tmp:
+        out_xlsx = os.path.join(tmp, "dining_check.xlsx")
+        gt, _ = build_reimbursement_excel(rows, header, len(docs), out_xlsx)
+        assert gt == 635.5
+
+
 if __name__ == "__main__":
     test_rmb_uppercase()
     test_city_normalization()
     test_split_payment_and_audit()
     test_missing_pair_gate_and_draft_stash()
+    test_all_dining_synced_to_reimbursement_rows()
     print("[ALL TESTS PASSED]")
